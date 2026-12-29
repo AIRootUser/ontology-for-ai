@@ -89,20 +89,22 @@ lib:drill a lib:PowerTool ;
 
 ## 第一次落盘，先看工具读到了什么
 
-1. 在 GitHub 仓库首页选择 **Code → Download ZIP**，解压。用编辑器打开能同时看到 `requirements.txt` 和 `examples` 的那一层文件夹。在这里开终端。下文的命令都从这一层运行。
-2. 按[首页安装步骤](../../../README.zh-CN.md#跑一次实验)创建并激活 Python 3.12 环境。Windows PowerShell 只执行对应的激活行。新开终端时重新激活即可。运行下方第一组命令，路径应包含 `.venv`，最后出现 `Ready`。
-3. 在新建的 `study` 目录里用纯文本编辑器创建 `first.ttl`，保存为 UTF-8。复制本章**第一段**，包括两行前缀，别复制围栏。按上题补上梯子的两条事实，保存，再运行第二组命令。
+你让 Agent 生成了一份工具清单。它说“六条都写好了”。你怎么检查？先看文件能否读完，再看每根箭头是否连对，最后才看规则能补出什么。下面用同一条命令分清这三步。
+
+在 GitHub 仓库首页选择 **Code → Download ZIP**，解压。在同时能看到 `requirements.txt` 和 `examples` 的目录开终端。按[首页安装步骤](../../../README.zh-CN.md#跑一次实验)创建 Python 3.12 环境、激活并安装依赖。已经装好只需重新激活。运行下面两行，确认解释器路径包含 `.venv`，最后出现 `Ready`。
 
 ~~~sh
 python -c "import sys; print(sys.executable)"
 python examples/practice.py init
 ~~~
 
+在新建的 `study` 目录里用纯文本编辑器创建 `first.ttl`，保存为 UTF-8。只复制章首图下方从 `@prefix lib:` 到 `lib:drill lib:assetCode "T-101" .` 的代码，保留中间的空行。先别加梯子。两行前缀、一个空行、四条事实，文件共七行。**先猜核对器会缺哪两条，再运行。** 后面每次改动都先保存，再运行同一条命令。
+
 ~~~sh
 python examples/practice.py rdf study/first.ttl
 ~~~
 
-**先故意出错一次。** 只填电钻时，会看到两条 `Missing` 和展开后的完整地址。把地点写成 `"eastSite"` 会同时出现一条多出和一条缺少。对比引号与尖括号，修好后应看到下面三行。检查按图比较，允许调整顺序、缩写和添加显示标签。
+看到两条 `Missing` 和一条 `STOP` 就对了。先看每行第一个尖括号里的地址，都以 `#ladder` 结尾。再看最后一个地址，分别是 `#Tool` 和 `#eastSite`。程序能读懂这份文件，只是还缺梯子的类型和存放地点。另起一行补上 `lib:ladder a lib:Tool ; lib:keptAt lib:eastSite .`。分号让两个谓语共用同一个主语。重跑应看到三行。
 
 ~~~text
 PASS 6 triples / 六条事实正确
@@ -110,7 +112,36 @@ raw / 原始 drill a Tool = False ladder a PowerTool = False
 RL / 规则扩展 drill a Tool = True ladder a PowerTool = False
 ~~~
 
-两条前缀只是缩写声明。四条原始事实加梯子的两条得到六条。`raw` 看你写了什么，`RL` 在内存中按规则补事实，文件不变。后者能从子类推出电钻是工具。梯子两次都是 `False`，表示图里没找到那条断言，不能用它证明梯子一定不带电。若自己提前填了推论，核对器会报 `Extra`，因为这次要观察推理发生在哪里。
+`PASS` 表示这道题要求的六条显式事实都对上了。核对时忽略显示标签和书写顺序。`raw` 查原图，`RL` 在内存里按规则补事实，文件不变。顺着“电钻 → 电动工具 → 工具”能推出电钻是工具，所以第一个 `False` 变成了 `True`。箭头不能倒着走。梯子两次都是 `False` 只表示没查到它属于电动工具，不能据此断言它一定不带电。若自己提前填了推论，核对器会报 `Extra`。
+
+### 同样是 STOP，该改哪儿？
+
+从刚通过的文件出发。每次只改一处，先猜程序会停在哪一步，再展开答案。每题结束都要重新看到 `PASS`。
+
+**1. 删掉第 4 行 `lib:drill a lib:PowerTool .` 末尾的句点。** 第 5 行一个字都没动，为什么提示却指向它？
+
+<details>
+<summary>对照行号修语法</summary>
+
+`Turtle stopped near line 5, column 1` 指出解析器读不下去的位置。它读到下一句的 `lib:PowerTool` 时，才发现上一句还没结束。对照提示中的第 4、5 行，给第 4 行补回英文句点 `.`。换行不能结束这条语句，中文句号 `。` 也不行。这次还没开始比对事实，所以看不到 `Missing`。
+
+</details>
+
+**2. 只把梯子那一行的 `lib:eastSite` 换成 `"eastSite"`。** 仍有六条三元组。能沿着梯子的 `keptAt` 找到电钻所在的同一个服务点吗？
+
+<details>
+<summary>对齐两行差异，再试一次等价写法</summary>
+
+`Missing` 和 `Extra` 的前两项都是梯子和存放关系。只对照第三项。
+
+| 提示 | 箭头终点 | 能接上服务点的其他事实吗？ |
+| --- | --- | --- |
+| `Missing`，题目需要 | `<https://example.org/tool-library#eastSite>` | 能，电钻也指向这个 IRI |
+| `Extra`，文件实际写了 | `"eastSite"` | 不能，文本不能充当下一条三元组的主语 |
+
+把带引号的值换成表中带尖括号的完整地址，保留句点，重跑。即使电钻用缩写、梯子用完整地址，也能通过。把 `lib:` 展开，两根箭头就落在了同一个节点上。以后检查 Agent 生成的图，先把两行差异的主语、谓语、宾语逐项对齐，只数三元组会漏掉这种错误。
+
+</details>
 
 后面都在 `study/` 练习。`init` 只补缺少的副本。想重做某题，先把那一份改名留档，再运行 `init`。`first.ttl` 由你自己写，复制的材料中没有它。遇到找不到文件，先查是否另存为了 `.ttl.txt`，再确认终端仍在仓库根目录。
 
