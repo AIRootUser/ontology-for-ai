@@ -16,6 +16,17 @@ A **competency question** sets a requirement for what the model must express. Wr
 
 The answer is T-101, two loans, most recently borrowed by Lin. Loans of a different drill of the same model should not count toward T-101. Count checkouts from midnight June 1, 2026 UTC up to but excluding midnight June 8. A returned item still counts once for that checkout. Keep all ties for latest. The desk supplied the Open state here. Lesson 13.2 has only a return time field, whose absence alone cannot establish that state.
 
+**Could this sample catch a wrong implementation?** One developer counts distinct loan IDs. Another counts distinct borrowers. Both reports look identical. Change just one cell so their results diverge. Write down the row you expect to keep.
+
+<details>
+<summary>See one change that separates the two approaches</summary>
+
+Change L2's borrower from Lin to Jo. T-101 still has two loans, L1 and L2, but only one borrower. The report should keep **T-101, two checkouts, Jo most recently on L2**. If T-101 disappears, check whether the report requires two different people.
+
+When you design a test, write down a plausible mistake. Look for one input on which that mistake gives a different answer. Restore Lin on L2 for the rest of the chapter.
+
+</details>
+
 ## Compare two representations
 
 Cover the diagram. Draw two borrower arrows and put both dates beside the drill. What ties Jo to Monday? Give each checkout an identifier to keep its facts together.
@@ -113,7 +124,131 @@ If you drew just “tool has ticket,” follow that arrow and try to identify th
 
 </details>
 
-Keep the three slips. [Lesson 13.2](13b-weekly.md) turns this question into a working report and tests it with multiple tags and tied times.
+Keep the three loan records L1, L2 and L3. [Lesson 13.2](13b-weekly.md) turns this question into a working report and tests it with multiple tags and tied times.
+
+## Change domains and design a returns report for an AI assistant
+
+A support lead asks, “List products returned at least twice this week. Include the latest return so I can investigate.” You have this synthetic export. A SKU identifies a product. Times are in UTC. One return can have several lines, and line numbers start over on each document.
+
+| Return | Line | Accepted in June 2026 | SKU | Units |
+| --- | --- | --- | --- | ---: |
+| R1 | 10 | 04 at 14:00 | A | 2 |
+| R1 | 20 | 04 at 14:00 | A | 1 |
+| R1 | 30 | 04 at 14:00 | B | 1 |
+| R2 | 10 | 01 at 09:00 | B | 1 |
+| R3 | 10 | 05 at 11:00 | C | 2 |
+
+Before drawing anything, imagine you can ask the lead **one question**. What would it be? Use A and C to show why the answer matters.
+
+<details>
+<summary>Compare three answers and get the lead's counting rule</summary>
+
+“Three units of A came back on two lines of one return. Does that count as one, two or three?” A concrete example lets the lead choose between reports that would give different answers.
+
+| What we count per SKU | A | B | C | Products that qualify |
+| --- | ---: | ---: | ---: | --- |
+| Units returned | 3 | 2 | 2 | A, B, C |
+| Lines | 2 | 2 | 1 | A, B |
+| Distinct return documents | 1 | 2 | 1 | B |
+
+The lead chooses **distinct return documents**. Use the same UTC week as before. Include returns accepted at or after midnight June 1 and before midnight June 8. For each SKU, keep all documents tied for the latest acceptance time within that week. Each document has one acceptance time and an ID unique within this system.
+
+</details>
+
+**Write a design of your own.** Give four short answers on paper. What counts as one occurrence? What needs an identity? Which result do you expect and which lines support it? What single cell could you edit to change which product qualifies? If the lead also wants unit totals tomorrow, what would your model have to preserve?
+
+<details>
+<summary>Compare designs and check what each link preserves</summary>
+
+Rewrite the request as a testable **competency question**. “Which SKUs appear on at least two distinct returns accepted during the specified week? For each qualifying SKU, give its return count and all latest return IDs.”
+
+B is on R1/30 and R2/10. R1 was accepted on June 4, later than R2 on June 1. The assistant can report **B, two returns, latest R1**. R3 arrived on June 5 but has no B. Find the documents for the product first, then the latest time in that group.
+
+- **For this report alone** keep the return, SKU, acceptance time and a link saying which products appear on the return. A single link from R1 to A preserves the fact that R1 includes A.
+- **For unit totals and an audit trail** identify each line by its return ID and line number together. Follow R1 → R1/10 → A for two units and R1 → R1/20 → A for one. Quantity belongs to the line. Acceptance time belongs to the return. Using 10 alone would merge lines from three documents.
+- **For input checks** require each line to belong to one return and identify one product. If two rows disagree about the acceptance time of one return, ask the source team to resolve it. A query handles the week, distinct counts and latest returns. Two returns alone cannot establish a product defect.
+
+Sketch just the two A lines on R1. Cover the line-level design and look at the single link from R1 to A. Changing the quantity on line 10 from 2 to 20 would leave that link untouched. If the question requires unit totals, those two inputs disprove the simpler design.
+
+```mermaid
+flowchart LR
+    d["Return R1"] -->|includes| a["Product A"]
+    r["Return R1"] -->|line| x["R1/10"]
+    r -->|line| y["R1/20"]
+    x -->|product| p["Product A"]
+    y -->|product| p
+    x -->|units| n["2"]
+    y -->|units| m["1"]
+```
+
+Start from the original table for each change. Edit just one cell.
+
+| Change | Expected result | Where to look if it fails |
+| --- | --- | --- |
+| Change B to A on R2/10 | Only A, two returns, latest R1, one output row | A count of three suggests you counted lines. Duplicate output can come from R1's two A lines |
+| Change the quantity on R3/10 from 2 to 20 | Still only B, two returns, latest R1 | Did units replace the return count? |
+| Move R2 to June 8 at 00:00 | Zero rows | Did you include the start of next week? |
+| Move R2 to June 4 at 14:00 | B has two returns. Both R1 and R2 are latest, one row each | Did you discard a tie? |
+
+</details>
+
+<details>
+<summary>Optional lab · Check your work with the course query runner, now or after Chapter 6</summary>
+
+Follow the [first two steps of Chapter 6](06-rdf-to-owl.md#desk) to prepare Python and `study/`. Work from the repository root. Save the next two blocks as `study/returns.ttl` and `study/returns.rq` respectively, including the prefixes. This version preserves the lines. `:R1_10` stands for R1/10.
+
+~~~turtle
+@prefix : <https://example.org/returns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+:R1 a :Return ; :accepted "2026-06-04T14:00:00Z"^^xsd:dateTime ;
+    :line :R1_10, :R1_20, :R1_30 .
+:R2 a :Return ; :accepted "2026-06-01T09:00:00Z"^^xsd:dateTime ;
+    :line :R2_10 .
+:R3 a :Return ; :accepted "2026-06-05T11:00:00Z"^^xsd:dateTime ;
+    :line :R3_10 .
+
+:R1_10 a :ReturnLine ; :sku :A ; :qty 2 .
+:R1_20 a :ReturnLine ; :sku :A ; :qty 1 .
+:R1_30 a :ReturnLine ; :sku :B ; :qty 1 .
+:R2_10 a :ReturnLine ; :sku :B ; :qty 1 .
+:R3_10 a :ReturnLine ; :sku :C ; :qty 2 .
+~~~
+
+~~~sparql
+PREFIX : <https://example.org/returns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+SELECT DISTINCT ?sku ?count ?last WHERE {
+  {
+    SELECT ?sku (COUNT(DISTINCT ?doc) AS ?count) (MAX(?time) AS ?latest)
+    WHERE {
+      ?doc a :Return ; :accepted ?time ; :line ?line .
+      ?line :sku ?sku .
+      FILTER (?time >= "2026-06-01T00:00:00Z"^^xsd:dateTime &&
+              ?time <  "2026-06-08T00:00:00Z"^^xsd:dateTime)
+    }
+    GROUP BY ?sku
+    HAVING (COUNT(DISTINCT ?doc) >= 2)
+  }
+  ?last a :Return ; :accepted ?latest ; :line ?lastLine .
+  ?lastLine :sku ?sku .
+}
+ORDER BY ?sku ?last
+~~~
+
+Once both files are saved, run this command in the terminal. The query assumes the inputs have already passed the checks above.
+
+~~~sh
+python examples/practice.py query study/returns.ttl study/returns.rq
+~~~
+
+Read the names at the ends of the addresses. Expect one row, **B, 2, R1**. Repeat the changes in the table above, restoring the original data before each one. For the first change, replace `:B` with `:A` only on the line starting with `:R2_10 a :ReturnLine`. For the last two, edit the time on `:R2` to `2026-06-08T00:00:00Z` and `2026-06-04T14:00:00Z` in turn. Keep the quotes and datatype.
+
+**Break the query on purpose.** Restore the data. Replace `?doc` with `?line` in both occurrences of `COUNT(DISTINCT ?doc)` and run again. A slips in because it has two lines on R1. Restore the counts, repeat the first data change and remove only the `DISTINCT` after the outer `SELECT`. You now get A, 2, R1 twice. The inner [aggregate](https://www.w3.org/TR/sparql11-query/#aggregates) counts distinct returns. The outer [duplicate elimination](https://www.w3.org/TR/sparql11-query/#modDistinct) shows each combination of product, count and latest return ID once. Tied returns with different IDs both survive. Restore both files when done.
+
+</details>
+
+Bring your W1, W2 and W3 sketches to the next chapter. Match each statement in the data to a link you drew.
 
 ---
 
