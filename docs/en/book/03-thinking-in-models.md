@@ -2,7 +2,7 @@
 
 [简体中文](../../zh-CN/book/03-thinking-in-models.md) · [Learning path](../../../README.md) · [Glossary](reference.md) · [Topic map](coverage.md)
 
-“The graph doesn't say T-101 is at East Site.” That could mean the import omitted a value, the current search found no record, or someone has evidence that the drill is elsewhere. These possibilities matter in different ways. Learning to separate them is the largest conceptual step in this course.
+The desk assistant searches the East Site records and finds zero rows. A customer asks, “So T-101 definitely isn’t at East?” The search could have missed a record. The file might omit the location. A separate record might explicitly rule out East. Even a record placing the drill at West leaves East possible if multiple sites are allowed.
 
 <a name="p-3"></a>
 
@@ -37,6 +37,83 @@ Consider the cases separately. Restore the East fact and case B no longer fits. 
 | Are the assumptions inconsistent? | No model can satisfy all of them | For example, add both the East Site claim and its explicit negation |
 
 The **open-world assumption** allows a graph to describe only part of the world. The actual drill has some state, and your graph may leave several states possible. Where you have trustworthy negative facts or know a particular part of the data is complete, you can model that information explicitly.
+
+## Can an assistant say “no” when a search returns zero rows?
+
+A customer asks, “Does loan 17 also include the wrench?” We know the loan includes a drill. The drill and wrench are distinct tools. **This loan can cover more than one tool.** Keep the question fixed and make two evidence cards.
+
+- The **positive card** says “Loan 17 includes the wrench.”
+- The **negative card** says “Loan 17 explicitly excludes the wrench.” This is a **negative assertion**. You need a source for it. A failed search for the positive card cannot supply that source.
+
+A simple search looks only for the positive card and returns one row if it finds it. Draw four boxes. Put just the negative card in A, neither in B, just the positive card in C and both in D. Write a row count and a reply to the customer in each box. **Which boxes have the same count but need different replies?**
+
+<details>
+<summary>Check the evidence behind each reply</summary>
+
+| Case | Rows | Reasoner check | What the assistant can say |
+| --- | ---: | --- | --- |
+| A Negative only | 0 | `NO` | This loan explicitly excludes the wrench. |
+| B Neither | 0 | `UNKNOWN` | I can confirm the drill. I need the original record to check the wrench. |
+| C Positive only | 1 | `YES` | The loan includes both the drill and the wrench. |
+| D Both | 1 | `INCONSISTENT` | The records conflict. Let's pause and check both sources. |
+
+**How do you prove B is undecided?** Sketch one loan with just the drill and another with both tools. Each fits B, yet they give opposite answers. The negative card in A rules out the second sketch. The positive card in C rules out the first. In D every possible loan would have to include and exclude the same wrench at once.
+
+Check that the premises can hold together first. Then ask what proves the claim and what proves its negation. If you answered “no” in B, look for the premise that forbids borrowing a second tool. If you answered “yes” in D, check whether your search ever examined the negative card.
+
+</details>
+
+<details>
+<summary>Optional lab · Reproduce all four cases with the course files, now or after Chapter 7</summary>
+
+Follow the [first two steps of Chapter 6](06-rdf-to-owl.md#desk) for Python and `study/`, then [Chapter 7](07-core-owl.md#probe) to set up and verify Java and `robot.jar`. Work from the repository root. Save a copy of the [full example](../../../examples/owl2/library.ttl) as `study/evidence.ttl`. Edit only this copy. Keep the drill entry throughout. The one-tool limit applies to `SingleToolLoan`. Nothing in the file requires `loan17` to be a single-tool loan.
+
+Find these four lines near the end of the copy. Read the subject `loan17`, the relationship `forTool` and the object `wrench`. The opening `NegativePropertyAssertion` negates the whole relationship. Together the lines form one negative card.
+
+~~~turtle
+[] a owl:NegativePropertyAssertion ;
+    owl:sourceIndividual lib:loan17 ;
+    owl:assertionProperty lib:forTool ;
+    owl:targetIndividual lib:wrench .
+~~~
+
+Here is the positive card. Save it for step C.
+
+~~~turtle
+lib:loan17 lib:forTool lib:wrench .
+~~~
+
+Save this query in `study/wrench.rq`. `VALUES` fixes the loan. The next line looks only for a positive link from that loan to the wrench.
+
+~~~sparql
+PREFIX lib: <https://example.org/ontology-course/library#>
+SELECT ?loan WHERE {
+  VALUES ?loan { lib:loan17 }
+  ?loan lib:forTool lib:wrench .
+}
+~~~
+
+Run the same two commands after each save. The first counts matches in the raw graph. The second asks a reasoner to check the whole file.
+
+~~~sh
+python examples/practice.py query study/evidence.ttl study/wrench.rq
+java -cp study/robot.jar examples/Probe.java study/evidence.ttl loan17 forTool wrench
+~~~
+
+1. **A**　Run both commands on the untouched copy. Check the first row of the table.
+2. **B**　Remove all four lines of the negative card. Save and rerun. Still seeing `NO`? Check which file you edited.
+3. **C**　Append the positive card on a new line to B. Save and rerun. Still getting zero rows? Check capitalization and the final period.
+4. **D**　Keep the positive card and paste all four negative lines back at the end. The query still finds a row. The second command exits with a nonzero status. Look for `INCONSISTENT` in the exception. A spelling or parsing error doesn't count.
+
+**One last challenge.** Remove both cards from D. Check that you are back at B with zero rows and `UNKNOWN`. Now add only the line below. It says this loan covers exactly one tool. Will the row count change? Do you still need a negative card to answer “no”?
+
+~~~turtle
+lib:loan17 a lib:SingleToolLoan .
+~~~
+
+Run both commands again. Expect zero rows and `NO`. The loan includes the drill, and the file says the wrench is distinct from the drill (`owl:differentFrom`). Including the wrench would exceed the one-tool limit. This time you **derived a negative** and can point to all three premises. Restore A by copying the original file over `study/evidence.ttl`.
+
+</details>
 
 ## When the drill moves, how do we retire an old conclusion?
 
@@ -96,9 +173,28 @@ Remove only the assertion of difference. The identifiers could now refer to one 
 
 </details>
 
-**Keep for the next step**　Mark each claim ✓ for entailed, ✗ for a proved negative or ? when neither follows. If no situation fits, identify the conflicting premises first.
+## Back to the opening order. Do the two exclusions mean the same thing?
 
-[Primer §3](https://www.w3.org/TR/owl2-primer/#Modeling_Knowledge:_Basic_Notions) · [Further reading · W3C OWL 2 Direct Semantics](https://www.w3.org/TR/owl2-direct-semantics/)
+Order `SO-1042/10` needs F7. The plan leaves out nine units from B13 and six from B14 at East. Sales asks, “Can you confirm B13 was unreleased? Can you confirm B14 is incompatible with F7?” Write one reply to each question using these facts.
+
+- In the [stock file](../../../examples/fulfillment/data/wms.csv), B13 is on `HOLD`, which the import maps to quarantine. B14 passed inspection and carries code M-C.
+- The [catalog](../../../examples/fulfillment/data/catalog.csv) lists M-C as approved for F9.
+- The [model](../../../examples/fulfillment/model.ttl) makes quarantine and release disjoint. A lot cannot have both statuses in this snapshot. A product can match multiple specifications.
+
+<details>
+<summary>Check whether your reply turned a planning decision into a product claim</summary>
+
+**B13**　We can rule out release in this snapshot. Assuming it was released would contradict its quarantine record and the disjointness rule.
+
+**B14**　We found approval for F9. A product that matches only F9 and one that matches both F9 and F7 would each fit the evidence. Ask the product team for the F7 approval record. A claim of proven incompatibility would go too far.
+
+In the [lot query](../../../examples/fulfillment/lots.rq), `released=false` and `matched=false` each report a missing positive match. Ruling out release for B13 takes the additional quarantine record and rule. Both lots lack a required positive match, so only B11 and B12 count, **4 + 2 = 6 units**. A proposal reserves no stock. [Chapter 19](19-decision.md) walks through the two rows.
+
+</details>
+
+**Keep for the next step**　Check whether the premises can hold together. If they conflict, identify the conflicting premises first. Once the check passes, mark each claim ✓ for entailed, ✗ for a proved negative or ? when neither follows.
+
+[Primer §3](https://www.w3.org/TR/owl2-primer/#Modeling_Knowledge:_Basic_Notions) · [Primer §4.4](https://www.w3.org/TR/owl2-primer/#Object_Properties) · [OWL 2 Direct Semantics §2.3.6](https://www.w3.org/TR/owl2-direct-semantics/#Assertions) · [SPARQL §5.1](https://www.w3.org/TR/sparql11-query/#BasicGraphPatterns)
 
 ---
 
