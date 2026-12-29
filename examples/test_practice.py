@@ -40,6 +40,28 @@ class Practice(unittest.TestCase):
         path.write_text(value + "\n", encoding="utf-8")
         return path
 
+    def test_return_documents(self):
+        source, = blocks("05", "turtle")
+        query, = blocks("05", "sparql")
+        request = self.save("returns.rq", query)
+
+        def check(data, expected):
+            result = self.practice("query", self.save("returns.ttl", data), request)
+            lines = result.replace("https://example.org/returns#", "").splitlines()
+            self.assertEqual(lines, ["sku | count | last", *expected, f"rows / 行数 = {len(expected)}"])
+
+        check(source, ["B | 2 | R1"])
+        monday = "2026-06-01T09:00:00Z"
+        for old, new, expected in [
+            (":R2_10 a :ReturnLine ; :sku :B", ":R2_10 a :ReturnLine ; :sku :A", ["A | 2 | R1"]),
+            (":sku :C ; :qty 2", ":sku :C ; :qty 20", ["B | 2 | R1"]),
+            (monday, "2026-06-08T00:00:00Z", []),
+            (monday, "2026-06-04T14:00:00Z", ["B | 2 | R1", "B | 2 | R2"]),
+        ]:
+            with self.subTest(change=new):
+                self.assertEqual(source.count(old), 1)
+                check(source.replace(old, new), expected)
+
     def test_first_graph(self):
         text = blocks("06", "turtle")[0] + "\nlib:ladder a lib:Tool ; lib:keptAt lib:eastSite ."
         path = self.save("first.ttl", text)
