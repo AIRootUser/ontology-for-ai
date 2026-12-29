@@ -167,16 +167,91 @@ python examples/practice.py north
 
 The grader expects this assignment's names, columns and source facts. For a third branch, replace the coordinator, site, item and issuer in your questions before drawing a new expectation table. Decide whether different branches may reuse a code. Carry these decisions into the [enterprise data project](16-business.md).
 
-**Optional environment check.** To distinguish a setup problem from an error in your submission, run `python examples/test_practice.py` from the repository root. [Seven regression tests](../../../examples/test_practice.py) rebuild sample files from book snippets in a temporary directory. They cover the first graph, ticket reassignment, the West optional column, weekly ties, rule expansion, the probe and North. Without `study/robot.jar` the two Java-dependent tests are skipped. Check for `skipped` before counting a full pass.
+**Optional environment check.** To distinguish a setup problem from an error in your submission, run `python examples/test_practice.py` from the repository root. [Eight regression tests](../../../examples/test_practice.py) rebuild sample files from book snippets in a temporary directory. They cover the first graph, ticket reassignment, the West optional column, weekly ties, rule expansion, the probe, North and course registration. Without `study/robot.jar` the two Java-dependent tests are skipped. Check for `skipped` before counting a full pass.
 
-## Transfer the method to a different domain
+## Transfer the method. Who teaches Mia this term?
 
-Model course registration on paper. Distinguish a course, an offering in a particular term, and a registration. Decide what evidence and mechanism would answer “Who enrolled?”, “Must a submitted offering record name a teacher?”, and “Has this learner definitely not registered?” Use a counterexample such as one course taught by different teachers in two terms. Write the competency questions and expected answers first. Decide which requirements belong in OWL and which need validation or a query over operational records.
+An advising assistant needs to find Mia's teacher from registration R7. The registrar supplies three offerings. Each section ID is unique in this system. You have just one registration, R7, which says Mia enrolled in SP1. This is an extract of the roster.
+
+| Section ID | Course | Term | Teacher |
+| --- | --- | --- | --- |
+| SP1 | AI101 | Spring 2026 | Lin |
+| SP2 | AI101 | Spring 2026 | Kim |
+| FA1 | AI101 | Fall 2026 | Rao |
+
+**Design your own model first.** Sketch the facts above, write a query and specify a check on submitted records. Predict three outcomes before opening the solution.
+
+1. Which row should R7 return? If Mia moves to SP2, what else must change in the answer?
+2. The registrar requires at least one teacher ID on each offering. If SP1's teacher is missing from the export, can you keep Mia's registration visible and flag the omission?
+3. Bo is absent from this extract. Can the assistant say that Bo never enrolled?
 
 <details>
-<summary>Transfer solution and assessment</summary>
+<summary>One hint if you get stuck</summary>
 
-Use two offerings of one course, with different teachers in spring and fall. A registration links a student to a particular offering. Identify the offering before looking up the teacher. Validate submitted teacher fields with SHACL. A claim of non-registration requires a complete roster for the term or explicit negative evidence.
+Cover SP2. Does looking up a teacher by course and term seem to work? Uncover SP2. Find an identifier that distinguishes the two rows and is reachable from R7.
+
+</details>
+
+<details>
+<summary>Run a small model and catch a faulty join</summary>
+
+AI101 can run many times. SP1 can take many registrations. Attach each teacher to an offering. Link the student and that offering through the same registration. Moving Mia to another section now takes one edit to R7.
+
+Work from the repository root with the Python dependencies installed. Run `python examples/practice.py init` if you don't have a `study/` directory yet. This exercise uses only the Python tools. The three files below are separate from the North project. Keep a copy of any existing work with these names.
+
+**Facts.** Save as `study/campus.ttl`. S stands for spring and F for fall.
+
+~~~turtle
+@prefix : <https://example.org/campus#> .
+
+:SP1 a :Offering ; :course :AI101 ; :term "2026-S" ; :teacher :Lin .
+:SP2 a :Offering ; :course :AI101 ; :term "2026-S" ; :teacher :Kim .
+:FA1 a :Offering ; :course :AI101 ; :term "2026-F" ; :teacher :Rao .
+:R7 a :Registration ; :student :Mia ; :offering :SP1 .
+~~~
+
+**Query.** Save as `study/teacher.rq`. The first pattern binds `?section` to SP1. Reuse that variable when looking up the teacher. With `OPTIONAL`, the student and section remain visible even when the teacher is missing.
+
+~~~sparql
+PREFIX : <https://example.org/campus#>
+SELECT ?student ?section ?teacher WHERE {
+    :R7 :student ?student ; :offering ?section .
+    ?section :course ?course ; :term ?term .
+    OPTIONAL { ?section :teacher ?teacher }
+}
+~~~
+
+**Submission check.** Save as `study/staffing.ttl`. The registrar needs a recorded teacher ID. SHACL checks the submitted links and values. Even an OWL axiom requiring every offering to have a teacher would leave open whether the submitted file names one by IRI.
+
+~~~turtle
+@prefix : <https://example.org/campus#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+:Staffing a sh:NodeShape ;
+    sh:targetClass :Offering ;
+    sh:property [ sh:path :teacher ; sh:minCount 1 ; sh:nodeKind sh:IRI ] .
+~~~
+
+~~~sh
+python examples/practice.py query study/campus.ttl study/teacher.rq
+pyshacl -s study/staffing.ttl study/campus.ttl
+~~~
+
+Expect one row. Read the names after each `#` in the full IRIs to get `Mia | SP1 | Lin`. The report should say `Conforms: True`. Make one change at a time, rerun both commands and restore the original file after each trial.
+
+| Change | Expected result | Why it matters |
+| --- | --- | --- |
+| Change only the final `:SP1` on R7 to `:SP2` | One row, `Mia \| SP2 \| Kim`. Validation passes. | The course and term stayed fixed. If the result still says Lin, check whether you attached a teacher to the course itself. |
+| Remove just `; :teacher :Lin` from SP1, keeping the period | One row, `Mia \| SP1 \| —`. Validation reports `MinCountConstraintComponent` on SP1. | The registration is still supported. A missing teacher ID leaves the actual staffing unknown. |
+
+**Now make a mistake that passes validation.** Restore the data. Replace the whole `OPTIONAL` line with `OPTIONAL { ?other :course ?course ; :term ?term ; :teacher ?teacher }`. SP1 now appears twice, once with Lin and once with Kim. Validation still passes. The fresh variable `?other` can match either section in the same course and term. Even `DISTINCT` keeps both teachers. Restore the original query to get Lin alone.
+
+Bo's status remains unknown. A registration for Bo would fit everything in this extract. To report non-enrollment, establish the scope and cutoff and obtain a complete roster for that scope or explicit negative evidence.
+
+</details>
+
+<details>
+<summary>Check your submission</summary>
 
 - **Completed**　Keep the inputs, the one-row North query and both classification rows.
 - **Explained**　Reproduce the two-site conflict and the missing-code violation separately. Explain why the reasoner catches one and the shape catches the other.
