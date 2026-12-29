@@ -2,40 +2,95 @@
 
 [简体中文](../../zh-CN/book/04-place-in-stack.md) · [Learning path](../../../README.md) · [Glossary](reference.md) · [Topic map](coverage.md)
 
-## Four questions about the same item
+## The code is blank. Why did the import pass?
 
-Restore the East fact. A message sent to another system identifies that item but omits its asset code. What evidence does each team have?
+An AI assistant lists the items at East Site. The ladder shows `T-102`. The drill has a blank space next to it. The import report says the submission passed. A teammate suggests hiding rows with blank codes and marking the remaining items as available to borrow. **What would that actually fix?**
+
+Try it on paper first. Take the drill with the `T-101` sticker from Chapter 1. The export uses `lib:drill` to identify the item. The `assetCode` field records the text on the sticker. All three exports say the drill is a power tool kept at East. The ladder keeps its code throughout. Give the system one version at a time.
+
+| Version | Code on the drill record | What to draw |
+| --- | --- | --- |
+| A | `"T-101"` | One code arrow ending at the text T-101 |
+| B | The code statement is missing | No code arrow |
+| C | `""` | One code arrow ending at a string of length zero |
+
+The desk has three rules. Every power tool is a tool. After inference the catalog lists tools stored at East with a matching code value. The receiver requires exactly one string code per tool. **Read that last rule literally.** Predict the number of catalog rows, whether the submission passes and whether the assistant can promise the drill to a borrower.
+
+<details>
+<summary>Compare the three exports and identify the one on screen</summary>
+
+| Version | Can we infer the drill is a tool? | Catalog rows | Original validation | Can we promise the drill? |
+| --- | --- | ---: | --- | --- |
+| A | Yes | 2 | Pass | Check live records first |
+| B | Yes | 1, the ladder alone | Missing code | Insufficient evidence |
+| C | Yes | 2, the drill's code looks blank | Pass | Insufficient evidence |
+
+**The screen shows C.** Count the arrows. In B there are none for the drill's code. The query needs a code, so the whole drill row disappears. In C there is one arrow and its destination is a string. Both the query and the check succeed. Hiding C's blank row would make the screen look like B while leaving the bad value in the import.
+
+If you predicted zero rows for B, look for the unchanged ladder. If you expected C to fail, try writing “a code must contain at least one non-whitespace character” into the submission rules. That's an extra requirement.
+
+</details>
+
+## Trace one record through the system
 
 ```mermaid
 flowchart LR
-    a["Item and site<br/>Asset code missing"] -->|apply hierarchy| b["Reason · still a tool"]
-    a -->|require code| c["Query · no matching row"]
-    a -->|check submission| d["Validate · missing code"]
-    a -->|available now| e["Service · check loans and holds"]
+    f["Submitted facts<br/>Drill, site, code"] -->|apply ontology| g["Infer types and inverse links"]
+    g -->|catalog query| q["Which rows appear?"]
+    f -->|validate submission| v["Can we accept it?"]
+    q -->|select an item| s["Lending service"]
+    db["Live loans, holds and repairs"] -->|recheck at write time| s
 ```
 
-All four answers can hold together. The first uses types, the second matches the submitted graph, the third checks the fields, and the last needs live records. Try the same analysis on another item.
+The lab runs two paths side by side so you can compare visibility and acceptance. A production system could reject an invalid submission before publishing it. The lending service is part of the design here. The catalog script only reads files.
 
-The library receives a submission saying that T-107 is a power tool kept at East Site. The asset code is missing. Follow that one record through the system and you can see where each technology fits.
-
-| Job | Example | Typical technology |
+| Question | Where to look | Evidence |
 | --- | --- | --- |
-| Describe vocabulary | Say every power tool is a tool | RDFS, OWL |
-| Represent facts | Link T-107, its type, and its storage site using shared identifiers | RDF |
-| Infer facts | Derive that T-107 is a tool | OWL reasoner or suitable rule engine |
-| Query facts | Find tools and their sites in the graph | SPARQL |
-| Validate the submission | Require a string asset code | SHACL or application validation |
-| Record a transaction | Lock the item and create one loan even under concurrent requests | Database and application service |
+| What did the source send about this item? | [Fact graph in data.ttl](../../../examples/tool-library/data.ttl) | Follow `lib:drill` to its type, site and code. A shared identifier lets another system link to the same item |
+| Which meanings apply across items? | [Ontology in ontology.ttl](../../../examples/tool-library/ontology.ttl) | Every power tool is a tool. Reading “the drill is kept at East” in reverse gives “East stores the drill” |
+| Which rows appear? | [Query in find-tools.rq](../../../examples/tool-library/find-tools.rq) | Start at East, follow the inverse link, then require a stored tool with a code. All three conditions must match the same item |
+| Can we accept this submission? | [Checks in shapes.ttl](../../../examples/tool-library/shapes.ttl) | Count the codes on each tool and check the datatype. These rules leave the string contents open |
+| What if two desks request the drill at once? | Lending service and transactional database | Recheck eligibility, repairs, holds and open loans when writing. Make the check and claim atomic so at most one request succeeds even if both desks saw the item as free |
 
-RDF is a graph data model. Turtle and RDF/XML are ways to write a graph down. RDFS supplies basic vocabulary for class and property hierarchies, domains, and ranges. OWL adds richer logical axioms such as equivalence, disjointness, existence restrictions, and property chains. SPARQL queries an RDF dataset. Which inferred facts it can see depends on materialization or the entailment regime provided by the environment.
+The **knowledge graph** connects individual things and facts. The **ontology** gives reusable meanings to the terms and relationships. You can store both in one graph. Source records can stay in a database while a mapping program turns rows into graph statements. **RDF** describes how the graph fits together. **Turtle** and **RDF/XML** are two ways to write it to a file.
 
-A knowledge graph is usually the network of identifiable facts you can traverse or query. The edge from T-107 to East Site is part of that network. The meaning of “kept at” and its relationship to “stores” belong to the ontology. They can live in separate files or in a single RDF graph. Source records can stay in a database, with a mapping layer assigning shared identifiers and vocabulary.
+Now match the names to the jobs. **RDFS and OWL** describe classes and relationships that a reasoner can use to derive facts. Adding those conclusions to the graph used for queries is called **materialization**. **SPARQL** matches patterns against a dataset. **SHACL** checks a particular graph against submission rules. Changing the input graph can change both the matching rows and the set of items checked.
 
-## How a missing code can pass one check and fail another
+## Can a missing code be consistent with the ontology?
 
-Suppose an OWL axiom requires every Tool to have an asset code. There can be an interpretation in which a code exists for T-107 even though the submitted file omits it. Now apply a SHACL shape requiring `minCount 1` to the submission graph. The check counts the available values in that graph and reports zero. One exercise looks for possible interpretations of axioms, while the other checks a specific dataset against its submission requirements.
+For a thought experiment, add “every tool has at least one code” to the ontology. The sample ontology itself has no such rule. B can still be consistent. Imagine the sticker is on the drill at the desk and the export dropped a column. A code exists, yet the file supplies no value. The assistant cannot guess T-101 from the rule.
 
-Validation can also change when you change the input graph. If you materialize inferences before validation, the shape may select more focus nodes or see more relationships. Decide whether you are validating the submitted graph or an enriched view of it. The command-line lab tells you which files it loads and when it adds inferences.
+SHACL's `minCount 1` counts values in the graph being checked. B has zero and fails. C has one empty string and meets the count. To reject C we need a constraint on the contents.
+
+<details>
+<summary>Optional lab · Change one input, then change one acceptance rule</summary>
+
+1. Use the [setup instructions](../../../README.md#try-the-lab) to prepare Python. If you already have a `study/west` folder, rename it to keep your work. Run `python examples/practice.py init` from the repository root. Only edit the fresh files under `study/west/`.
+2. **A**　Run `python study/west/run.py --check`. Look for `All lab checks passed.` Record `SPARQL after inference` and `SHACL base data conforms`. Expect 2 rows and `True`. Before inference the query returns zero rows because the inverse link and required type are missing. The final `base + missing-code record` check adds a sander with a deliberately missing code. That result stays `False`. Identify violations by item name, since their order can vary.
+3. **B**　In the `lib:drill` section of `data.ttl`, delete the entire `lib:assetCode "T-101" .` line. Change the semicolon at the end of the preceding line to a period, giving `lib:keptAt lib:eastSite .` Save. After each edit run `python study/west/run.py`. Leave off `--check` because it compares against the original answers. Expect 1 row and `False`. The report names `lib:drill` and its missing `lib:assetCode`.
+4. **C**　Undo both edits from B, including the punctuation. Replace only `"T-101"` with `""`. Save and rerun. Expect 2 rows and `True`. Find the line containing just `lib:drill`.
+5. **Change the acceptance rule.** Keep C. In `shapes.ttl`, insert `sh:pattern "\\S" ;` on its own line immediately above `sh:datatype xsd:string`. Type two backslashes in the file. The regular expression receives `\S` and needs to find at least one non-whitespace character. Save and rerun. The query still has 2 rows. Base validation changes to `False` with `PatternConstraintComponent`.
+6. **Challenge the rule.** Replace `""` with three ordinary spaces between quotes. Expect another failure. Then copy the ladder's `"T-102"` onto the drill. Both now have the same code, yet validation passes. This check examines one item at a time. It cannot establish whether the code is genuine or unique across the library. Restore `"T-101"`, remove your added rule and rerun the original command with `--check`.
+
+A minimum length of one would let three spaces through. If parsing fails, check the semicolon, period and backslashes before drawing conclusions about validation. [Chapter 12](12-capstone.md) walks through the inputs used by the script.
+
+</details>
+
+## Which part would you change?
+
+The asset register says T-101 but the export looks like C. Operations wants the code back on screen today, future blank submissions rejected and two desks prevented from lending the same item simultaneously. Which requests can a query edit alone satisfy? Now suppose both the catalog and the repair system also need the new definition “every cordless drill is a power tool.” Where should that change go?
+
+<details>
+<summary>Give each request a separate acceptance test</summary>
+
+A query edit alone meets none of the first three requests. It can change which rows people see. It cannot restore a missing fact, reject an import or claim the item.
+
+- **Restore the fact.** Compare the register and export. Fix the mapping that lost the code and export again. The catalog should display T-101. If the register itself is blank, ask the registrar to verify it.
+- **Reject bad values.** Add the content requirement to validation. Retest B, C and the spaces. Check that A still passes.
+- **Prevent double lending.** Have two requests compete for the same item and verify that at most one active loan is created. The assistant needs a successful receipt before claiming the loan went through. [Chapter 21](21-approval.md) reproduces the same race with a stock reservation.
+- **Share a definition.** Make Cordless Drill a subclass of Power Tool in the ontology. Give both systems those rules and an item classified only as a cordless drill. Check that both derive Power Tool and Tool. Changing the sticker on one drill would only change that item’s record.
+
+</details>
 
 ## When a lightweight vocabulary is enough
 
@@ -79,7 +134,7 @@ Someone with access to the source ticket should re-export it. Similar labels, a 
 
 **Keep for the next step**　Note which row vanishes, which field is missing and which type still follows. Next decide what to add so you can answer who borrowed the item.
 
-[RDF 1.1 Primer](https://www.w3.org/TR/rdf11-primer/) · [W3C SHACL](https://www.w3.org/TR/shacl/)
+[RDF 1.1 Primer](https://www.w3.org/TR/rdf11-primer/) · [SHACL · minCount](https://www.w3.org/TR/shacl/#MinCountConstraintComponent) · [SHACL · pattern](https://www.w3.org/TR/shacl/#PatternConstraintComponent)
 
 ---
 
