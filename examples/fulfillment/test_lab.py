@@ -257,6 +257,36 @@ class Lab(unittest.TestCase):
                 main()
             model.assert_not_called()
 
+    def test_same_count_wrong_reservation(self):
+        line = "SO-1043/10"
+        baseline = self.plan(line, draft_allowed=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data"
+            shutil.copytree(HERE / "data", data)
+            path = data / "wms.csv"
+            original = path.read_text(encoding="utf-8")
+            row = "EAST,B12,M-B,CERTIFIED,2,1,18"
+            self.assertEqual(original.count(row), 1)
+            path.write_text(original.replace(row, "EAST,B12,M-B,CERTIFIED,2,0,18"), encoding="utf-8")
+
+            # Both balances satisfy the shape. The source export decides which one to trust.
+            manifest, raw = ingest(data)
+            validate_raw(raw)
+            self.assertEqual(manifest, self.manifest)
+            changed = run_agent(expand(raw), manifest, line, draft_allowed=True)
+            self.assertEqual(baseline["decision"]["proposed"], 0)
+            self.assertEqual(baseline["trace"][-1], "review")
+            self.assertEqual(changed["trace"][-1], "draft")
+            self.assertEqual(changed["decision"]["proposed"], 8)
+            self.assertEqual(changed["lots"][1], {**baseline["lots"][1], "reserved": 0, "free": 4})
+            with self.assertRaises(Stop) as error:
+                check_mapping(data)
+            self.assertRegex(str(error.exception), r'missing\s+lot/EAST/B12 f:reserved "1"')
+            self.assertIn('unexpected lot/EAST/B12 f:reserved "0"', str(error.exception))
+
+            path.write_text(original, encoding="utf-8")
+            check_mapping(data)
+
     def test_workshop_grades_actual_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "project"
