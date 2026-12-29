@@ -1,29 +1,61 @@
-# 从零学习本体与 OWL 2 · Ontology & OWL 2 by Example
+# Ontology for AI · 给 AI 开发者的本体实战课
 
-[简体中文](README.zh-CN.md) · [English](README.md)
+[English](README.md) · **简体中文**　|　[第一课](docs/zh-CN/book/01-why-ontology.md) · [跑一次实验](#跑一次实验) · [接入本地模型](docs/zh-CN/book/20-agent.md) · [完整目录](#curriculum)
 
-为什么“电钻是工具”和“电钻存放在东区”要用不同的关系？为什么图里没写存放点，推理机也不报错？为什么两个不同的资产名有时会被推出是同一件实物？这本教材从这些问题出发，用社区工具借用库讲清本体的想法，再教你用 RDF 和 OWL 2 把它写出来并验收。
+**同一份库存，两家客户都要 8 件 F7 滤芯。为什么 AI 助手建议给一家先备 6 件，另一家却是 0 件？**
 
-## 四个阶段，各交一份作品
+你给销售做了一个能查库存的 Agent。东仓返回 21 件空闲库存，扣掉隔离批次和规格不符的批次，只有 6 件合格。接下来，助手还得查这笔订单对应的合同。
 
-| 你从哪里开始 | 要做成什么 | 怎样过关 |
-| --- | --- | --- |
-| **一 · 零基础**　[从两把电钻开始](docs/zh-CN/book/01-why-ontology.md) | 用纸笔画出物品、型号和每一次借用 | [把电钻换成图书](docs/zh-CN/book/05-design-method.md#第一阶段过关题)，说明缺记录时为什么不能断定能借 |
-| **二 · 能读懂图**　[从 RDF 到 OWL 2](docs/zh-CN/book/06-rdf-to-owl.md) | 给目录对齐词义，复用观测模型，再修复一份错误本体 | [模型修复题](docs/zh-CN/book/11b-repair.md)，解释四项失败，保住七条业务约定 |
-| **三 · 能解释推理**　[从一份数据开始](docs/zh-CN/book/12-capstone.md) | [独立交付周报和校验规则](docs/zh-CN/book/14b-regression.md)，追查误计数与漏检 | [接入北区](docs/zh-CN/book/15-north-site.md)，交付模型、查询、校验结果和反例 |
-| **四 · 企业项目**　[从一张备件订单开始](docs/zh-CN/book/16-business.md) | 用 ERP、CRM、商品目录和 WMS 建图，让 [AI Agent](docs/zh-CN/book/20-agent.md) 提出可核查的备货方案 | [接入新供应商](docs/zh-CN/book/22-acceptance.md)，验证放行、预留冲突和回滚 |
+| 订单行 | 客户合同 | 合格库存 | 本次建议 | 仍待安排 |
+| --- | --- | ---: | --- | ---: |
+| `SO-1042/10` | C17 允许分批交付 | 6 | **PARTIAL** · 提交 6 件待审批草案 | 2 |
+| `SO-1043/10` | C42 要求一次交齐 | 6 | **REVIEW** · 备 0 件，整单转人工 | 8 |
 
-**免安装实验**　[离线周报实验](examples/loans/report.html) · [只在分站和至少一个分站](examples/owl2/restrictions.html)。在 GitHub 文件页点 **Download raw file**，用浏览器打开下载的 HTML 文件即可。
+两次评估独立读取同一份快照。**两单都缺 2 件，只有一单可以先备货。** 你会用本体推断哪些批次已放行且适配 F7，用 Python 按合同计算备货数量，再让 Agent 调用工具，给出能追查到原始记录的答复。
 
-**跟着开源项目学**　[七个项目精读](docs/zh-CN/book/field-guide.md)从 W3C 的真实观测记录读到 ROBOT 的构建检查。每站都能用本书数据验证一个判断。
+## 跑一次实验
 
-**带着问题查**　[没写就是没有吗](docs/zh-CN/book/03-thinking-in-models.md#p-3) · [为什么两个名字合并了](docs/zh-CN/book/09-property-rules.md#p-6-3) · [两笔借用怎么变成四次](docs/zh-CN/book/13b-weekly.md) · [Primer 主题索引](docs/zh-CN/book/coverage.md)
+用 Python 3.12。下载仓库并解压，在有 `requirements.txt` 的目录打开终端。默认使用合成数据和固定的离线工具选择策略。装好依赖后，无需联网、API Key、模型服务或图数据库。
+
+~~~sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+~~~
+
+如果 Python 3.12 的命令是 `python3`，第一行用它。Windows PowerShell 把第二行换成 `.venv\Scripts\Activate.ps1`。运行两次同一个[履约程序](examples/fulfillment/run.py)，只换订单行。
+
+~~~sh
+python examples/fulfillment/run.py --line SO-1042/10 --draft --lang zh
+python examples/fulfillment/run.py --line SO-1043/10 --draft --lang zh
+~~~
+
+在两次输出中分别找到这两行。
+
+~~~text
+PARTIAL 可用 6 缺口 2 建议 6 仍待安排 2
+REVIEW 可用 6 缺口 2 建议 0 仍待安排 8
+~~~
+
+第一单的工具轨迹以 `draft` 结束，草案从 B11 取 4 件、B12 取 2 件。第二单以 `review` 结束，**没有草案**。两次都没有预留库存。试试把第一条命令中的订单行改成 `SO-1044/10`，只要 3 件时就能满足全部需求。
+
+## 从哪里开始学
+
+- **想先把概念想明白**　跟[第一课](docs/zh-CN/book/01-why-ontology.md)手算两张单，再只改一个合同字段，检验结果为何翻转。全程可以先用纸笔。
+- **正在写 Agent**　对照[本体](examples/fulfillment/model.ttl)、[批次查询](examples/fulfillment/lots.rq)、[决策函数](examples/fulfillment/pipeline.py)和[工具权限](examples/fulfillment/agent.py)。[第 20 章](docs/zh-CN/book/20-agent.md)把固定策略换成本地模型，[第 21 章](docs/zh-CN/book/21-approval.md)重现审批时库存被抢占。
+- **要接入自己的数据**　从[第 16 章](docs/zh-CN/book/16-business.md)开始，用[实验手册](examples/fulfillment/README.md#简体中文)从空目录搭建履约项目。最终接入新供应商，验证放行、拒绝和回滚。
+
+<a name="curriculum"></a>
+
+## 完整目录
+
+第一课从订单入手。第 2–15 章用规模更小的工具借用库逐个练习身份、关系、推理和校验。第 16–22 章把这些方法带回履约系统。
 
 ## 第一阶段 · 概念与建模方法
 
 | 章节 | 读完能做到 |
 | --- | --- |
-| [1. 本体到底解决什么问题](docs/zh-CN/book/01-why-ontology.md) | 从多个系统的真实歧义出发，决定哪些对象和关系需要统一 |
+| [1. 同一份库存，为什么两份合同给出不同的备货方案？](docs/zh-CN/book/01-why-ontology.md) | 从 21 件空闲库存追到 6 件合格库存，解释为什么一单备 6 件，另一单转人工 |
 | [2. 类、个体、属性和公理](docs/zh-CN/book/02-building-blocks.md) | 把“是一种”“是一个”“有关系”和“有属性值”分开 |
 | [3. 用反例理解推理](docs/zh-CN/book/03-thinking-in-models.md) | 自己判断蕴涵、未知、类不可满足和本体不一致 |
 | [4. 本体、知识图谱和数据库各做什么](docs/zh-CN/book/04-place-in-stack.md) | 找到 RDF、OWL、SPARQL、SHACL 和事务服务各自负责的事 |
@@ -60,7 +92,7 @@
 
 ## 第四阶段 · 企业本体、业务数据与 AI Agent
 
-客户要 8 件滤芯。东仓有 21 件空闲，为什么只能建议先备 6 件？用同一张订单串起从建模到审批的全过程。[运行手册](examples/fulfillment/README.md#简体中文)提供离线和本地大模型两条路线，数据来自合成快照。
+回到首页的两张订单。这次自己建模、接入四份业务数据、约束工具调用，并验证审批时库存变化会怎样。[运行手册](examples/fulfillment/README.md#简体中文)提供离线和本地大模型两条路线，数据来自合成快照。
 
 | 章节 | 读完能做到 |
 | --- | --- |
@@ -74,40 +106,20 @@
 
 ## 实验与附录
 
-- [第 8.2 节的交互实验](examples/owl2/restrictions.html)，在 GitHub 文件页下载原文件后，用浏览器离线打开。也可在[正文](docs/zh-CN/book/08b-restrictions.md)直接做纸上练习。
-
-- [跑一次实验](#跑一次实验)，观察推理、查询和校验各自给出的结果。
-- [完整 OWL 2 DL 案例和实测方法](examples/owl2/README.md#简体中文)，用 HermiT 验证应当推出、不应推出和已知矛盾三类情况。
-- [W3C OWL 2 Primer 内容索引](docs/zh-CN/book/coverage.md)，逐项定位讲义和自测题。
-- [术语表与延伸阅读](docs/zh-CN/book/reference.md) · [参与贡献](CONTRIBUTING.md)
-
-## 跑一次实验
-
-安装 Python 3.12 后，在仓库根目录运行：
+沿用上面的 Python 环境。在仓库根目录执行下列命令，依次检验工具借用库、目录与观测数据、周报和订单履约。最后一组测试会检查合同限制、越权调用、重复预留和回滚。
 
 ~~~sh
-python -m venv .venv
-# macOS / Linux
-source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
 python examples/tool-library/run.py --check
-~~~
-
-如果系统以 `python3` 启动 Python 3.12，创建环境时用 `python3`。推理前后查询结果从 **0 条增至 2 条**。基础数据通过 SHACL 校验，加入缺少资产编号的砂光机后触发违规。最后一行应是 `All lab checks passed.`。可继续看[查询与校验](docs/zh-CN/book/13-query-validation.md)和 [Protégé 操作](docs/zh-CN/book/14-protege.md)。
-
-### 继续练习
-
-沿用同一个 Python 环境，依次跑目录与电池、周报与校验，再看备件订单在审批时遇到库存变化会怎样。
-
-~~~sh
 python examples/fieldwork/check.py
 python examples/loans/check.py
-python examples/fulfillment/run.py --draft --simulate race
 python examples/fulfillment/test_lab.py
 ~~~
 
-[第二阶段修复题](docs/zh-CN/book/11b-repair.md)可先用纸笔作答。用机器核对时另需 JDK 17 和 ROBOT。[第三阶段作业](docs/zh-CN/book/14b-regression.md)可以传入自己的查询和形状，无需修改参考答案。
+- [Protégé 图解](docs/zh-CN/book/14-protege.md#gui) · [OWL 2 DL 完整案例与 HermiT 检查](examples/owl2/README.md#简体中文) · [自带查询和校验规则的作业](docs/zh-CN/book/14b-regression.md)
+- [离线周报](examples/loans/report.html) · [只在分站和至少一个分站](examples/owl2/restrictions.html)。在 GitHub 文件页点 **Download raw file**，再用浏览器打开。
+- [七个开源项目精读](docs/zh-CN/book/field-guide.md) · [W3C OWL 2 Primer 主题索引](docs/zh-CN/book/coverage.md) · [术语表](docs/zh-CN/book/reference.md)
+
+**想贡献一个反例？** 按[贡献指南](CONTRIBUTING.md)提交一组最小合成数据，写清改了哪个事实、预期哪个答案变化、哪个必须保持不变。请勿上传客户合同或真实订单。
 
 ## 来源与许可
 
