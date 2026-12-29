@@ -43,7 +43,18 @@ def load(path):
     try:
         return Graph().parse(path, format="turtle")
     except BadSyntax as error:
-        raise ValueError(f"{path} — Turtle: {error}") from error
+        # RDFLib 7.2.1 formats a character offset against UTF-8 bytes in str(error).
+        # Use the original text instead. A missing period can surface on the next line.
+        _, _, source, offset, reason = error.args
+        before = source[:offset] if offset >= 0 else source.rstrip()
+        line = before.count("\n") + 1
+        column = len(before.rsplit("\n", 1)[-1]) + 1
+        lines = source.split("\n")
+        context = "\n".join(f"{n} | {lines[n - 1].rstrip()}" for n in range(max(1, line - 1), line + 1))
+        raise ValueError(
+            f"{path} — Turtle stopped near line {line}, column {column} / "
+            f"解析停在第 {line} 行第 {column} 列附近\n{reason}\n{context}"
+        ) from error
 
 
 def show(row):

@@ -41,13 +41,42 @@ class Practice(unittest.TestCase):
         return path
 
     def test_first_graph(self):
-        text = blocks("06", "turtle")[0] + "\nlib:ladder a lib:Tool ; lib:keptAt lib:eastSite ."
-        path = self.save("first.ttl", text)
-        self.assertIn("drill a Tool = True ladder a PowerTool = False", self.practice("rdf", path))
-        self.save("first.ttl", text.replace("lib:eastSite", '"eastSite"'))
+        drill = blocks("06", "turtle")[0]
+        path = self.save("first.ttl", drill)
+        self.assertEqual(self.practice("rdf", path, success=False).count("Missing"), 2)
+        ladder = "lib:ladder a lib:Tool ; lib:keptAt lib:eastSite ."
+        text = drill + "\n" + ladder
+        self.save("first.ttl", text)
+        expected = blocks("06", "text")[0]
+        self.assertEqual(self.practice("rdf", path).strip(), expected)
+        self.assertEqual(path.read_text(encoding="utf-8"), text + "\n")
+
+        self.save("first.ttl", drill + "\n" + ladder.replace("lib:eastSite", '"eastSite"'))
         error = self.practice("rdf", path, success=False)
-        self.assertIn("Missing", error)
-        self.assertIn("Extra", error)
+        self.assertEqual(error.count("Missing"), 1)
+        self.assertEqual(error.count("Extra"), 1)
+        self.assertIn('#keptAt> "eastSite"', error)
+        self.assertIn("#keptAt> <https://example.org/tool-library#eastSite>", error)
+        full_iri = "<https://example.org/tool-library#eastSite>"
+        self.save("first.ttl", drill + "\n" + ladder.replace("lib:eastSite", full_iri))
+        self.assertEqual(self.practice("rdf", path).strip(), expected)
+
+    def test_first_graph_syntax(self):
+        text = blocks("06", "turtle")[0] + "\nlib:ladder a lib:Tool ; lib:keptAt lib:eastSite ."
+        for source, location, fragment in [
+            (text.replace("PowerTool .", "PowerTool"), "line 5, column 1",
+             "4 | lib:drill a lib:PowerTool\n5 | lib:PowerTool"),
+            (text.replace('"T-101" .', '"东区" 。'), "第 7 行第 30 列", '7 | lib:drill lib:assetCode "东区" 。'),
+            (text.removesuffix(" ."), "line 8", "8 | lib:ladder a lib:Tool"),
+        ]:
+            with self.subTest(fragment=fragment):
+                path = self.save("first.ttl", source)
+                error = self.practice("rdf", path, success=False)
+                self.assertIn("Turtle", error)
+                self.assertIn(location, error)
+                self.assertIn(fragment, error)
+                self.assertNotIn("Missing", error)
+                self.assertNotIn("Traceback", error)
 
     def test_west_and_optional(self):
         data = self.study / "west/data.ttl"
