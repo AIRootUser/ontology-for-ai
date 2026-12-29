@@ -12,7 +12,7 @@
 | [17](../../docs/zh-CN/book/17-design.md) | 在前缀下写类、关系和公理 | `python examples/fulfillment/workshop.py model stage4` |
 | [18](../../docs/zh-CN/book/18-integration.md) | 写转换脚本并生成仓库表 | `python examples/fulfillment/workshop.py mapping stage4` |
 | [19](../../docs/zh-CN/book/19-decision.md)–[21](../../docs/zh-CN/book/21-approval.md) | 用自己的文件决策，按第 20 章选接本地模型 | `python examples/fulfillment/run.py --model stage4/model.ttl --data stage4/data --draft --lang zh` |
-| [22](../../docs/zh-CN/book/22-acceptance.md) | 保留 held 与 released 两份快照再验收 | `python examples/fulfillment/workshop.py grade stage4` |
+| [22](../../docs/zh-CN/book/22-acceptance.md) | 保留 held 与 released 两份快照再验收。[换行业，试做技师派工](dispatch.md#简体中文) | `python examples/fulfillment/workshop.py grade stage4` |
 
 **想先跑参考案例？** 下面的短命令使用随书文件。省略 `--model` 或 `--data` 会分别使用随书本体或数据。离线只问合同可用 `--contract`。查看 `trace.json` 中的 `rounds` 可以逐轮核对允许的工具与实际选择。
 
@@ -53,7 +53,7 @@ python examples/fulfillment/eval_model.py
 | [17](../../docs/en/book/17-design.md) | Write classes, properties and axioms below the prefixes | `python examples/fulfillment/workshop.py model stage4` |
 | [18](../../docs/en/book/18-integration.md) | Write the adapter and generate the warehouse table | `python examples/fulfillment/workshop.py mapping stage4` |
 | [19](../../docs/en/book/19-decision.md)–[21](../../docs/en/book/21-approval.md) | Make decisions on your files. Optionally connect a local model in Chapter 20 | `python examples/fulfillment/run.py --model stage4/model.ttl --data stage4/data --draft --lang en` |
-| [22](../../docs/en/book/22-acceptance.md) | Preserve both held and released snapshots for grading | `python examples/fulfillment/workshop.py grade stage4` |
+| [22](../../docs/en/book/22-acceptance.md) | Preserve both held and released snapshots for grading. [Try technician dispatch](dispatch.md#english) | `python examples/fulfillment/workshop.py grade stage4` |
 
 **Try the reference first.** The short commands below use the supplied files. Omitting `--model` or `--data` selects the reference ontology or dataset respectively. Use `--contract` to check terms offline. Inspect `rounds` in `trace.json` to compare allowed tools and selections.
 
