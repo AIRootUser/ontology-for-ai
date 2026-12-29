@@ -83,6 +83,35 @@ class Practice(unittest.TestCase):
         self.assertIn("行数 = 3", self.practice(*args, "--rl"))
         self.assertIn("行数 = 0", self.practice(*args))
 
+    def test_course_registration(self):
+        _, facts, shape = blocks("15", "turtle")
+        query = blocks("15", "sparql")[-1]
+        shapes = self.save("staffing.ttl", shape)
+        request = self.save("teacher.rq", query)
+        ns = "https://example.org/campus#"
+        for snapshot, section, teacher in [
+            (facts, "SP1", "Lin"),
+            (facts.replace(":offering :SP1", ":offering :SP2"), "SP2", "Kim"),
+            (facts.replace("; :teacher :Lin", ""), "SP1", None),
+        ]:
+            data = self.save("campus.ttl", snapshot)
+            result = self.practice("query", data, request)
+            self.assertIn("行数 = 1", result)
+            expected = ns + teacher if teacher else "—"
+            self.assertIn(f"{ns}Mia | {ns}{section} | {expected}", result)
+            report = self.run_case(sys.executable, "-m", "pyshacl", "-s", shapes, data,
+                                   success=teacher is not None)
+            if not teacher:
+                self.assertIn("MinCountConstraintComponent", report)
+                self.assertIn("SP1", report)
+
+        # A course and term can match two sections even with valid input.
+        wrong = query.replace("?section :teacher", "?other :course ?course ; :term ?term ; :teacher")
+        result = self.practice("query", self.save("campus.ttl", facts), self.save("wrong.rq", wrong))
+        self.assertIn("行数 = 2", result)
+        for teacher in ("Lin", "Kim"):
+            self.assertIn(f"{ns}Mia | {ns}SP1 | {ns}{teacher}", result)
+
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_probe(self):
         source = (self.study / "library.ttl").read_text(encoding="utf-8")
@@ -99,7 +128,7 @@ class Practice(unittest.TestCase):
         shutil.copyfile(JAR, self.study / "robot.jar")
         model = (self.study / "north.ttl").read_text(encoding="utf-8") + blocks("15", "turtle")[0]
         path = self.save("north.ttl", model)
-        for name, query in zip(("north.rq", "types.rq"), blocks("15", "sparql"), strict=True):
+        for name, query in zip(("north.rq", "types.rq"), blocks("15", "sparql")[:2], strict=True):
             self.save(name, query)
         shape = (self.study / "north-shapes.ttl").read_text(encoding="utf-8")
         shape = shape.replace("/tool-library#", "/ontology-course/library#")
