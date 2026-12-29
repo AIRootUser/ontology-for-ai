@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from owlrl import DeductiveClosure, OWLRL_Semantics
+from owlrl.Namespaces import ERRNS
 from pyshacl import validate
 from rdflib import Graph, Literal, Namespace, PROV, RDF, SH, URIRef
 from rdflib.plugins.parsers.notation3 import BadSyntax
@@ -143,6 +144,14 @@ def expand(raw, model=HERE / "model.ttl"):
     graph = read_model(model)
     graph += raw
     DeductiveClosure(OWLRL_Semantics).expand(graph)
+    # Keep the warehouse rule even if a custom model omits owl:disjointWith.
+    for lot in sorted(graph.subjects(RDF.type, F.Quarantined)):
+        if (lot, RDF.type, F.Released) in graph:
+            raise Stop(f"INFERENCE_CONFLICT {local(lot)} Released + Quarantined")
+    # owlrl reports rule violations as triples instead of raising exceptions.
+    error = min(graph.objects(None, ERRNS.error), default=None)
+    if error is not None:
+        raise Stop(f"OWL_RL {str(error).replace(BASE, '').replace(str(F), 'f:')}")
     return graph
 
 
