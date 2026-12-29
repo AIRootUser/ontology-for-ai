@@ -85,20 +85,22 @@ Write `lib:ladder a lib:Tool ; lib:keptAt lib:eastSite .`. The subclass axiom we
 
 ## Save your first graph and see what the tool read
 
-1. On the repository home page choose **Code → Download ZIP** and extract it. Open the folder containing both `requirements.txt` and `examples` in your editor. Open a terminal there. Run the commands in these lessons from that folder.
-2. Follow the [setup instructions](../../../README.md#try-the-lab) to create and activate a Python 3.12 environment. On Windows PowerShell use only its activation line. Reactivate it when opening a new terminal. Run the first block below. Look for `.venv` in the path and `Ready` at the end.
-3. Inside the new `study` folder create `first.ttl` as UTF-8 plain text. Copy the **first block** of this lesson with both prefixes and without the fence. Add the ladder's two facts from the exercise, save and run the second block.
+An agent generated a tool inventory and says “All six facts are there.” How would you check? First see if the file parses. Then check where each arrow points. Only then ask what the rules add. You'll use one command to tell these stages apart.
+
+On the repository home page choose **Code → Download ZIP** and extract it. Open a terminal in the folder containing both `requirements.txt` and `examples`. Follow the [setup instructions](../../../README.md#try-the-lab) to create and activate a Python 3.12 environment and install the dependencies. If you already set it up, just reactivate it. Run these two lines. Look for `.venv` in the interpreter path and `Ready` at the end.
 
 ~~~sh
 python -c "import sys; print(sys.executable)"
 python examples/practice.py init
 ~~~
 
+Create `first.ttl` as UTF-8 plain text in the new `study` folder. From the code just below the opening diagram copy only the lines from `@prefix lib:` through `lib:drill lib:assetCode "T-101" .`. Keep the blank line. Leave out the ladder for now. You should have seven lines in all, with two prefixes, one blank line and four statements. **Which two facts will the checker report as missing?** Make a prediction, then run this command. Save and rerun it after each edit.
+
 ~~~sh
 python examples/practice.py rdf study/first.ttl
 ~~~
 
-**Make a mistake on purpose.** With only the drill you should see two `Missing` lines with full identifiers. Writing `"eastSite"` as the destination yields both an extra and a missing triple. Compare quotes with angle brackets. After the fix expect the three lines below. The checker compares graphs, allowing reordered statements, abbreviations and extra display labels.
+Expect two `Missing` lines and a `STOP`. The first identifier on both lines ends in `#ladder`. The last identifiers end in `#Tool` and `#eastSite`. The file parsed successfully. The ladder still needs a type and a location. Append `lib:ladder a lib:Tool ; lib:keptAt lib:eastSite .` on a new line. The semicolon lets both predicates share one subject. Run the command again and look for these three lines.
 
 ~~~text
 PASS 6 triples / 六条事实正确
@@ -106,7 +108,36 @@ raw / 原始 drill a Tool = False ladder a PowerTool = False
 RL / 规则扩展 drill a Tool = True ladder a PowerTool = False
 ~~~
 
-The two prefix declarations are abbreviations. Four original triples plus two about the ladder make six. `raw` checks what you wrote. `RL` adds facts in memory using rules and leaves your file alone. The subclass axiom makes the drill a tool. Both `False` results for the ladder mean the corresponding triple was absent. They cannot prove the ladder is unpowered. Writing the conclusion yourself produces `Extra` because we want to see where inference takes place.
+`PASS` means the six asserted facts match the exercise. The checker ignores display labels and statement order. `raw` checks what you wrote. `RL` applies rules in memory and leaves your file alone. Follow drill → Power Tool → Tool to see why the first `False` becomes `True`. You can't follow the arrows backwards. Both `False` results for the ladder tell you the graph lacks a particular type assertion. They cannot prove the ladder is unpowered. Writing the conclusion yourself produces `Extra`.
+
+### Two ways to reach STOP
+
+Start each trial with a passing file. Make one change, predict which stage will stop and then open the answer. Get back to `PASS` after each trial.
+
+**1. Delete the period at the end of line 4, `lib:drill a lib:PowerTool .`** Why does the checker point to line 5 when you haven't touched it?
+
+<details>
+<summary>Use the line numbers to repair the syntax</summary>
+
+`Turtle stopped near line 5, column 1` tells you where the parser got stuck. Only when it reached `lib:PowerTool` on the next line did it discover that the previous statement was unfinished. Read lines 4 and 5 together in the diagnostic. Restore the period `.` on line 4. Neither a line break nor the ideographic full stop `。` ends this statement. There is no `Missing` yet because the checker never got to compare facts.
+
+</details>
+
+**2. On the ladder line alone, change `lib:eastSite` to `"eastSite"`.** You still have six triples. Can you follow the ladder's `keptAt` arrow to the same site as the drill?
+
+<details>
+<summary>Compare the two differences and try another spelling</summary>
+
+The first two terms on the `Missing` and `Extra` lines agree on the ladder and the location property. Compare just the third term.
+
+| Diagnostic | Where the arrow ends | Can you follow it to other facts about the site? |
+| --- | --- | --- |
+| `Missing` (expected) | `<https://example.org/tool-library#eastSite>` | Yes. The drill points to this IRI too. |
+| `Extra` (found) | `"eastSite"` | No. A literal cannot be the subject of the next triple. |
+
+Replace the quoted value with the full IRI in angle brackets from the table. Keep the period and rerun. The check passes even though the drill uses a short name and the ladder uses a full IRI. Expand `lib:` and both arrows land on the same node. When checking an agent's graph, compare subjects, predicates and objects in turn. A count alone would miss this error.
+
+</details>
 
 Work in `study/` from here on. `init` fills in missing copies. To start an exercise over, rename that copy as a backup and rerun `init`. You author `first.ttl` yourself. If a file cannot be found, check for a hidden `.txt` suffix and confirm the terminal is still at the repository root.
 
