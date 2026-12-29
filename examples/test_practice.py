@@ -84,6 +84,29 @@ class Practice(unittest.TestCase):
         self.assertIn("行数 = 0", self.practice(*args))
 
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
+    def test_loan_evidence(self):
+        source = (self.study / "library.ttl").read_text(encoding="utf-8")
+        negative, positive, limit = blocks("03", "turtle")
+        self.assertEqual(source.count(negative), 1)
+        neither = source.replace(negative, "")
+        request = self.save("wrench.rq", blocks("03", "sparql")[0])
+        for model, rows, answer in [
+            (source, 0, "NO"),
+            (neither, 0, "UNKNOWN"),
+            (neither + "\n" + positive, 1, "YES"),
+            (source + "\n" + positive, 1, "INCONSISTENT"),
+            (neither + "\n" + limit, 0, "NO"),
+        ]:
+            with self.subTest(answer=answer):
+                path = self.save("evidence.ttl", model)
+                result = self.practice("query", path, request)
+                self.assertEqual(result.splitlines()[-1], f"rows / 行数 = {rows}")
+                self.assertEqual("#loan17" in result, bool(rows))
+                output = self.run_case("java", "-cp", JAR, HERE / "Probe.java", path,
+                                       "loan17", "forTool", "wrench", success=answer != "INCONSISTENT")
+                self.assertIn(answer + " /", output)
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_probe(self):
         source = (self.study / "library.ttl").read_text(encoding="utf-8")
         path = self.save("model.ttl", source)
