@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+**同一客户签了两份合同，该用哪份？** [选做实验](contracts.md#简体中文)固定同一笔订单和库存，比较项目条款，分清“建议 0 件”和“条款不明，未计算”。
+
 **想自己做一套？** 先按下方说明装好依赖。以下命令展示每一步的检查入口，两步之间需要完成对应章节的编辑。已有 `stage4/` 时跳过初始化。所有练习只使用可信的本地本体和合成数据。
 
 | 顺序 | 需要做的事 | 在仓库根目录执行 |
@@ -44,6 +46,8 @@ python examples/fulfillment/eval_model.py
 练习入口见[第 22 章](../../docs/zh-CN/book/22-acceptance.md)。请使用合成数据。`--out` 是管理员调试导出，含全批数据和提问文本，请勿提交本地输出。固定仓库、时钟和审批开关用于教学，接入真实系统需替换为受控的身份、数据和交易服务。
 
 ## English
+
+**Which contract applies when a customer has two?** [Try the optional lab](contracts.md#english) with one order and one stock snapshot. Compare a proposal of zero with a decision blocked by missing or ambiguous terms.
 
 **Build your own version.** Install the dependencies below first. Complete the chapter edits between these checkpoints. Skip initialization if you already have a `stage4/` folder. Use only trusted local ontologies and synthetic data.
 
