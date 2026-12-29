@@ -8,7 +8,7 @@ Try the question on the right, open the local explanation in the middle, then ch
 | --- | --- | --- |
 | [§1.1](https://www.w3.org/TR/owl2-primer/#Guide_to_this_Document) | [Reading guide](01-why-ontology.md#p-1-1) | Which three kinds of information go on the first sketch? |
 | [§1.2](https://www.w3.org/TR/owl2-primer/#OWL_Syntaxes) | [OWL syntaxes](06-rdf-to-owl.md#p-1-2) | What stays fixed when syntax changes? |
-| [§2](https://www.w3.org/TR/owl2-primer/#What_is_OWL_2.3F) | [What OWL can answer](01-why-ontology.md#p-2) | Why does a known site leave availability undecided? |
+| [§2](https://www.w3.org/TR/owl2-primer/#What_is_OWL_2.3F) | [What OWL can answer](01-why-ontology.md#p-2) | B12 is released and matches F7. What else must we know before proposing a split delivery? |
 | [§3](https://www.w3.org/TR/owl2-primer/#Modeling_Knowledge:_Basic_Notions) | [Models and entailment](03-thinking-in-models.md#p-3) | Can two situations fit the same evidence yet disagree? |
 | [§4.1](https://www.w3.org/TR/owl2-primer/#Classes_and_Instances) | [Classes and instances](02-building-blocks.md#p-4-1) | How do the item and its class differ? |
 | [§4.2](https://www.w3.org/TR/owl2-primer/#Class_Hierarchies) | [Hierarchy and equivalence](07-core-owl.md#p-4-2) | Which direction does each inclusion license? |

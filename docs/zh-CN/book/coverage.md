@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [§1.1](https://www.w3.org/TR/owl2-primer/#Guide_to_this_Document) | [如何使用本书](01-why-ontology.md#p-1-1) | 第一张草图上需要保留哪三类信息？ |
 | [§1.2](https://www.w3.org/TR/owl2-primer/#OWL_Syntaxes) | [同一条公理的语法](06-rdf-to-owl.md#p-1-2) | 换语法后如何核对主语和方向？ |
-| [§2](https://www.w3.org/TR/owl2-primer/#What_is_OWL_2.3F) | [OWL 能回答什么](01-why-ontology.md#p-2) | 为什么知道存放点还不能决定能否出借？ |
+| [§2](https://www.w3.org/TR/owl2-primer/#What_is_OWL_2.3F) | [OWL 能回答什么](01-why-ontology.md#p-2) | 已经推出 B12 放行且适配 F7，提出分批交付建议前还要查什么？ |
 | [§3](https://www.w3.org/TR/owl2-primer/#Modeling_Knowledge:_Basic_Notions) | [解释与蕴涵](03-thinking-in-models.md#p-3) | 能否画出符合前提的两个相反情况？ |
 | [§4.1](https://www.w3.org/TR/owl2-primer/#Classes_and_Instances) | [类和个体](02-building-blocks.md#p-4-1) | T-101 和电钻类分别扮演什么角色？ |
 | [§4.2](https://www.w3.org/TR/owl2-primer/#Class_Hierarchies) | [子类和等价](07-core-owl.md#p-4-2) | 哪些箭头能反过来走？ |

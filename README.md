@@ -1,29 +1,61 @@
-# Ontology & OWL 2 by Example · 从零学习本体与 OWL 2
+# Ontology for AI
 
-[简体中文](README.zh-CN.md) · [English](README.md)
+**English** · [简体中文](README.zh-CN.md)　|　[Lesson 1](docs/en/book/01-why-ontology.md) · [Run the lab](#try-the-lab) · [Connect a local model](docs/en/book/20-agent.md) · [Full curriculum](#curriculum)
 
-Why do “the drill is a tool” and “the drill is kept at East Site” need different relations? What can you conclude from a missing storage record? When should two asset identifiers refer to one item? Work through these questions in a community tool library, then learn to express and test your answers in RDF and OWL 2.
+**Two customers each order eight F7 filters from the same warehouse. Why should an AI agent propose six for one customer and zero for the other?**
 
-## Four stages, four things to build
+You're building an assistant for a sales desk. East reports 21 free units. After you exclude a quarantined lot and a different specification, six qualify. The agent still needs the delivery terms for each order.
 
-| Start here | Build | Check your understanding |
-| --- | --- | --- |
-| **1 · New to ontologies**　[Start with two drills](docs/en/book/01-why-ontology.md) | Sketch items, models and individual loans on paper | [Switch to library books](docs/en/book/05-design-method.md#stage-1-review) and explain why missing records leave availability open |
-| **2 · Comfortable reading a graph**　[From RDF to OWL 2](docs/en/book/06-rdf-to-owl.md) | Map catalog concepts, reuse an observation model and repair a broken ontology | [Model repair](docs/en/book/11b-repair.md) asks you to explain four failures and preserve seven requirements |
-| **3 · Ready to test inferences**　[Start with a dataset](docs/en/book/12-capstone.md) | [Submit a weekly report and shapes](docs/en/book/14b-regression.md) that catch overcounts and missing targets | [Add North Site](docs/en/book/15-north-site.md) and deliver the model, query results, validation and counterexamples |
-| **4 · Enterprise project**　[Start with one parts order](docs/en/book/16-business.md) | Integrate ERP, CRM, catalog and WMS data for an [AI agent](docs/en/book/20-agent.md) that proposes allocations | [Onboard a supplier](docs/en/book/22-acceptance.md) and test releases, reservation conflicts and rollback |
+| Order line | Customer terms | Eligible units | Proposal | Still to arrange |
+| --- | --- | ---: | --- | ---: |
+| `SO-1042/10` | C17 accepts split deliveries | 6 | **PARTIAL** · Draft six for approval | 2 |
+| `SO-1043/10` | C42 requires one delivery | 6 | **REVIEW** · Propose zero and refer the order for review | 8 |
 
-**Try it offline**　[Weekly report lab](examples/loans/report.html) · [Only vs. some](examples/owl2/restrictions.html). Choose **Download raw file** on GitHub and open the HTML file in your browser.
+Each evaluation reads the same snapshot independently. **Both orders are two units short. Only one allows a partial delivery.** In this course for AI developers, you use an ontology to infer which lots are released and match F7, apply the contract in Python and give an agent tools that trace its answer to the source records.
 
-**Learn from open source**　[Seven guided source readings](docs/en/book/field-guide.md) take you from a W3C observation record to a ROBOT build check. Test one claim locally at each stop.
+## Try the lab
 
-**Look up a problem**　[Missing facts](docs/en/book/03-thinking-in-models.md#p-3) · [Merged identities](docs/en/book/09-property-rules.md#p-6-3) · [Two loans counted as four](docs/en/book/13b-weekly.md) · [Primer topic map](docs/en/book/coverage.md)
+Use Python 3.12. Download and extract the repository, then open a terminal in the directory containing `requirements.txt`. The default agent uses synthetic data and a fixed offline tool selection policy. After setup you can run it without a network connection, API key, model server or graph database.
+
+~~~sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+~~~
+
+Use `python3` on the first line if that starts Python 3.12 on your machine. In Windows PowerShell replace the second line with `.venv\Scripts\Activate.ps1`. Run the same [fulfillment program](examples/fulfillment/run.py) twice, changing only the order line.
+
+~~~sh
+python examples/fulfillment/run.py --line SO-1042/10 --draft --lang en
+python examples/fulfillment/run.py --line SO-1043/10 --draft --lang en
+~~~
+
+Look for one of these lines in each run.
+
+~~~text
+PARTIAL available 6 shortfall 2 proposed 6 remaining 2
+REVIEW available 6 shortfall 2 proposed 0 remaining 8
+~~~
+
+The first tool trace ends in `draft`, with four units from B11 and two from B12. The second ends in `review` with **no draft**. Neither run reserves stock. Try `SO-1044/10` in the first command. That customer requests only three units, so the entire order line can be filled.
+
+## Pick a starting point
+
+- **New to ontologies?** Work through the two orders on paper in [Lesson 1](docs/en/book/01-why-ontology.md). Change one contract field to test why the decision flips.
+- **Building an agent?** Follow the [ontology](examples/fulfillment/model.ttl), [lot query](examples/fulfillment/lots.rq), [decision function](examples/fulfillment/pipeline.py) and [tool permissions](examples/fulfillment/agent.py). [Chapter 20](docs/en/book/20-agent.md) swaps the fixed policy for a local model. [Chapter 21](docs/en/book/21-approval.md) simulates a competing reservation during approval.
+- **Integrating your own data?** Start with [Chapter 16](docs/en/book/16-business.md) and the [lab handbook](examples/fulfillment/README.md#english). Build the fulfillment project from an empty directory, onboard a new supplier and test releases, refusals and rollback.
+
+<a name="curriculum"></a>
+
+## Full curriculum
+
+Start with the orders. Chapters 2–15 use a smaller community tool library to practice identity, relationships, inference and validation in isolation. Chapters 16–22 bring those skills back to the fulfillment system.
 
 ## Stage 1 · Concepts and modeling decisions
 
 | Chapter | What you will learn to do |
 | --- | --- |
-| [1. What problem does an ontology solve?](docs/en/book/01-why-ontology.md) | Resolve ambiguities across systems by naming things and their relations |
+| [1. Same stock, different contracts. What should the agent propose?](docs/en/book/01-why-ontology.md) | Trace 21 free units to six eligible ones and explain why only one order gets a draft |
 | [2. Classes, individuals, properties, and axioms](docs/en/book/02-building-blocks.md) | Tell membership, subclass, relationships, and values apart |
 | [3. Reason by looking for counterexamples](docs/en/book/03-thinking-in-models.md) | Decide what follows, what remains unknown, and which facts conflict |
 | [4. Put the ontology in a system](docs/en/book/04-place-in-stack.md) | Give RDF, OWL, SPARQL, SHACL, and transactions their appropriate roles |
@@ -60,7 +92,7 @@ Why do “the drill is a tool” and “the drill is kept at East Site” need d
 
 ## Stage 4 · Enterprise ontologies, data and AI agents
 
-A customer needs eight filters. East has 21 free units. Why propose only six? Follow one order from design to approval. The [lab handbook](examples/fulfillment/README.md#english) covers both offline and local model routes using synthetic snapshots.
+Return to the two orders. Design the model, integrate four data sources, constrain tool calls and handle a stock change during approval. The [lab handbook](examples/fulfillment/README.md#english) covers both offline and local model routes using synthetic snapshots.
 
 | Chapter | What you will learn to do |
 | --- | --- |
@@ -74,40 +106,20 @@ A customer needs eight filters. East has 21 free units. Why propose only six? Fo
 
 ## Labs and appendices
 
-- [Interactive exercise for §8.2](examples/owl2/restrictions.html). Download the raw file on GitHub and open it locally, or use the [paper exercise](docs/en/book/08b-restrictions.md).
-
-- [Try the lab](#try-the-lab) to see how inference, querying, and validation work together.
-- [Complete OWL 2 DL example and checks](examples/owl2/README.md#english) for entailments, non-entailments, and a known contradiction under HermiT.
-- [W3C OWL 2 Primer topic map](docs/en/book/coverage.md) to locate a lesson and review question by Primer section.
-- [Glossary and reading list](docs/en/book/reference.md) · [Contributing](CONTRIBUTING.md)
-
-## Try the lab
-
-From the repository root, with Python 3.12 installed:
+Use the Python environment above and run these checks from the repository root. They cover the tool library, catalogs and observations, weekly reporting and fulfillment. The last suite tests contract restrictions, unauthorized calls, duplicate reservations and rollback.
 
 ~~~sh
-python -m venv .venv
-# macOS / Linux
-source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
 python examples/tool-library/run.py --check
-~~~
-
-Use `python3` to create the environment if that is your Python 3.12 command. Expect **0 → 2** SPARQL rows after inference, a passing SHACL check for the base data, and a missing asset code violation for the added sander record. The final line should be `All lab checks passed.` See the [query and validation walkthrough](docs/en/book/13-query-validation.md) and the [Protégé walkthrough](docs/en/book/14-protege.md) for more practice.
-
-### Keep practicing
-
-Use the same Python environment for the catalog, battery readings, weekly report and a reservation conflict during approval.
-
-~~~sh
 python examples/fieldwork/check.py
 python examples/loans/check.py
-python examples/fulfillment/run.py --draft --simulate race --lang en
 python examples/fulfillment/test_lab.py
 ~~~
 
-Start the [Stage 2 repair](docs/en/book/11b-repair.md) on paper. Machine verification uses JDK 17 and ROBOT. The [Stage 3 assignment](docs/en/book/14b-regression.md) accepts your own query and shapes without changing the reference files.
+- [Illustrated Protégé walkthrough](docs/en/book/14-protege.md#gui) · [Complete OWL 2 DL example and HermiT checks](examples/owl2/README.md#english) · [Test your own query and shapes](docs/en/book/14b-regression.md)
+- [Weekly report](examples/loans/report.html) · [Only vs. some](examples/owl2/restrictions.html). Choose **Download raw file** on GitHub and open the HTML locally.
+- [Seven guided source readings](docs/en/book/field-guide.md) · [W3C OWL 2 Primer topic map](docs/en/book/coverage.md) · [Glossary](docs/en/book/reference.md)
+
+**Have a counterexample?** Follow the [contributing guide](CONTRIBUTING.md) and share a minimal synthetic fixture. Tell us which fact changed, which answer should change and which must stay the same. Keep real orders and contracts private.
 
 ## Sources and licensing
 

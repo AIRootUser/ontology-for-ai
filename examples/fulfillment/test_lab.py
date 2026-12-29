@@ -117,6 +117,32 @@ class Lab(unittest.TestCase):
                                             "shortfall": 2, "proposed": 0, "remaining": 8})
         self.assertNotIn("draft", state)
 
+    def test_contract_flip_on_same_snapshot(self):
+        split = self.plan(draft_allowed=True)
+        line = "SO-1043/10"
+        original = self.plan(line, draft_allowed=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "contract-lab"
+            shutil.copytree(HERE / "data", folder)
+            crm = folder / "crm.csv"
+            terms = crm.read_text(encoding="utf-8")
+            self.assertEqual(terms.count("C42,false"), 1)
+            crm.write_text(terms.replace("C42,false", "C42,true"), encoding="utf-8")
+            manifest, raw = ingest(folder)
+            validate_raw(raw)
+            changed = run_agent(expand(raw), manifest, line, draft_allowed=True)
+
+        for field in ("batch", "as_of", "lots"):
+            self.assertEqual(split[field], original[field])
+            self.assertEqual(changed[field], original[field])
+        self.assertFalse(original["order"]["partial_allowed"])
+        self.assertEqual(changed["order"], {**original["order"], "partial_allowed": True})
+        self.assertEqual(original["rounds"][-1]["allowed"], ["review"])
+        self.assertEqual(original["trace"], ["read_order", "check_stock", "review"])
+        self.assertEqual(changed["trace"], ["read_order", "check_stock", "draft"])
+        self.assertEqual(changed["decision"], split["decision"])
+        self.assertEqual(changed["draft"], split["draft"])
+
     def test_scope(self):
         for key in ("SO-1042/20", "SO-9999/10"):
             with self.assertRaisesRegex(Stop, "NOT_IN_SCOPE"):
