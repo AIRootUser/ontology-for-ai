@@ -2,6 +2,8 @@
 
 [简体中文](../../zh-CN/book/15-north-site.md) · [Learning path](../../../README.md) · [Glossary](reference.md) · [Topic map](coverage.md)
 
+**Want to model a different domain?** Jump to the [registration exercise](#course-registration). Predict on paper first. To verify, use the [Python setup](../../../README.md#try-the-lab). You can skip Java and Protégé for this exercise.
+
 <a name="p-13"></a>
 
 Build from source facts. Deliver `north.ttl`, the query, a validation shape and a table of observed results. Read the five competency questions first. Try writing just the inputs before opening the worked solution.
@@ -169,6 +171,8 @@ The grader expects this assignment's names, columns and source facts. For a thir
 
 **Optional environment check.** To distinguish a setup problem from an error in your submission, run `python examples/test_practice.py` from the repository root. [Eight regression tests](../../../examples/test_practice.py) rebuild sample files from book snippets in a temporary directory. They cover the first graph, ticket reassignment, the West optional column, weekly ties, rule expansion, the probe, North and course registration. Without `study/robot.jar` the two Java-dependent tests are skipped. Check for `skipped` before counting a full pass.
 
+<a name="course-registration"></a>
+
 ## Transfer the method. Who teaches Mia this term?
 
 An advising assistant needs to find Mia's teacher from registration R7. The registrar supplies three offerings. Each section ID is unique in this system. You have just one registration, R7, which says Mia enrolled in SP1. This is an extract of the roster.
@@ -247,6 +251,29 @@ Expect one row. Read the names after each `#` in the full IRIs to get `Mia | SP1
 **Now make a mistake that passes validation.** Restore the data. Replace the whole `OPTIONAL` line with `OPTIONAL { ?other :course ?course ; :term ?term ; :teacher ?teacher }`. SP1 now appears twice, once with Lin and once with Kim. Validation still passes. The fresh variable `?other` can match either section in the same course and term. Even `DISTINCT` keeps both teachers. Restore the original query to get Lin alone.
 
 Bo's status remains unknown. A registration for Bo would fit everything in this extract. To report non-enrollment, establish the scope and cutoff and obtain a complete roster for that scope or explicit negative evidence.
+
+</details>
+
+**Predict again.** Keep all three offerings and the original query. Change only the final `:SP1` on R7 to `:SP3`. Run the query and validation again. Would zero rows prove that Mia never enrolled?
+
+<details>
+<summary>Trace a registration that survives in the file but disappears from the answer</summary>
+
+Read the last line of `campus.ttl`. R7 still connects Mia to SP3. The first query pattern finds it. The next requires both a course and a term for SP3. This extract has no such offering record. The match fails before the optional teacher lookup.
+
+You should see both `rows / 行数 = 0` and `Conforms: True`. The original shape starts at the three nodes typed as `:Offering`. All three have teachers. To catch a registration pointing to a missing section, also check from the registration side.
+
+Append these lines to `study/staffing.ttl`, keeping the original shape and prefixes. For this submission, every registration must point to a node identified as an offering in the submitted graph.
+
+~~~turtle
+:RegistrationCheck a sh:NodeShape ;
+    sh:targetClass :Registration ;
+    sh:property [ sh:path :offering ; sh:minCount 1 ; sh:class :Offering ] .
+~~~
+
+Run `pyshacl -s study/staffing.ttl study/campus.ttl` again. Look for `ClassConstraintComponent` with focus R7, path `:offering` and value SP3. Restore SP1 on R7 and rerun both original commands. Expect Lin alone and a passing report.
+
+Tell the registrar, “Mia has a registration, but this extract has no offering record for SP3. Please check the section ID or supply the missing data.” The new check establishes the type of the target. Requiring a course and term would need separate checks on those properties.
 
 </details>
 
