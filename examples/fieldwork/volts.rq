@@ -1,6 +1,14 @@
 PREFIX : <https://example.org/workshop#>
 PREFIX sosa: <http://www.w3.org/ns/sosa/>
 SELECT ?reading ?time ?volts WHERE {
+  # Count raw terms before the lookup can hide an unsupported unit.
+  {
+    SELECT ?reading WHERE {
+      ?reading sosa:hasSimpleResult ?rawValue ; :unit ?rawUnit .
+    }
+    GROUP BY ?reading
+    HAVING (COUNT(DISTINCT ?rawValue) = 1 && COUNT(DISTINCT ?rawUnit) = 1)
+  }
   :T101 :hasBattery ?battery .
   ?reading a sosa:Observation ;
            sosa:hasFeatureOfInterest ?battery ;
@@ -8,6 +16,7 @@ SELECT ?reading ?time ?volts WHERE {
            sosa:hasSimpleResult ?value ;
            :unit ?unit ;
            sosa:resultTime ?time .
+  FILTER(isNumeric(?value))
   VALUES (?unit ?factor) { (:volt 1.0) (:millivolt 0.001) }
   BIND (?value * ?factor AS ?volts)
 }
