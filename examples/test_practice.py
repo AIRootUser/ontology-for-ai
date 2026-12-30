@@ -78,6 +78,39 @@ class Practice(unittest.TestCase):
                 self.assertNotIn("Missing", error)
                 self.assertNotIn("Traceback", error)
 
+    def test_first_graph_last_line(self):
+        drill = blocks("06", "turtle")[0]
+        expected, broken_line = blocks("06", "text")
+        start = "lib:ladder a lib:Tool ; lib:keptAt "
+        path = self.study / "first.ttl"
+        for line, hint in [
+            (broken_line, "closing quote"),
+            (start + "lib:eastSite", "final period"),
+            (start + "<https://example.org/tool-library#east Site> .", "Space inside IRI"),
+        ]:
+            for ending in ("", "\n", "\r\n"):
+                with self.subTest(line=line, ending=ending):
+                    source = (drill + "\n" + line + ending).encode()
+                    path.write_bytes(source)
+                    error = self.practice("rdf", path, success=False)
+                    self.assertIn("STOP", error)
+                    self.assertIn(hint, error)
+                    self.assertNotIn("Traceback", error)
+                    self.assertNotIn("Missing", error)
+                    if hint != "Space inside IRI":
+                        self.assertIn("8 | lib:ladder", error)
+                    self.assertEqual(path.read_bytes(), source)
+
+        path.write_bytes((drill + "\n" + start + "lib:eastSite .").encode())
+        self.assertEqual(self.practice("rdf", path).strip(), expected)
+        self.assertFalse(path.read_bytes().endswith(b"\n"))
+
+    def test_relative_iri_uses_input_file(self):
+        data = self.study / "site.ttl"
+        data.write_bytes(b"\xef\xbb\xbf<#ladder> <#keptAt> <#eastSite> .")
+        query = self.save("site.rq", "SELECT ?site WHERE { ?tool ?p ?site }")
+        self.assertIn(data.as_uri() + "#eastSite", self.practice("query", data, query))
+
     def test_west_and_optional(self):
         data = self.study / "west/data.ttl"
         self.save("west/data.ttl", data.read_text(encoding="utf-8") + "\n".join(blocks("13", "turtle")))
