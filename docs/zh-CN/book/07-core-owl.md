@@ -99,7 +99,7 @@ javac -version
 python -c "import hashlib; print(hashlib.file_digest(open('study/robot.jar','rb'),'sha256').hexdigest() == '53cd275c8e4c0dad1fc2c1c34174876795cd7d6b6926e1444adcbb0cb3c7ab26')"
 ~~~
 
-第 7 至 11 章的探针只读 `study/library.ttl`，它是完整案例的副本。以下命令最后三个词分别是主语、问题、对象。`a` 问类型，`same` 问是否同一对象，其他词问对象关系。名字区分大小写，不用写 `lib:`。
+以下三条命令让探针读取完整案例的副本 `study/library.ttl`。以下命令最后三个词分别是主语、问题、对象。`a` 问类型，`same` 问是否同一对象，其他词问对象关系。名字区分大小写，不用写 `lib:`。
 
 ~~~sh
 java -cp study/robot.jar examples/Probe.java study/library.ttl drill a Tool
@@ -109,14 +109,66 @@ java -cp study/robot.jar examples/Probe.java study/library.ttl futureLoan forToo
 
 三次依次是 `YES`、`NO`、`UNKNOWN`。第二个问题有明确的否定断言，第三个问题换了一笔借用，两边都缺证明。[探针](../../../examples/Probe.java)先检查 OWL 2 DL 结构和一致性，再分别问正面和反面。`INCONSISTENT` 时先撤回冲突的改动。拼写错误会单独报错，不计作未知。遇到找不到 Java 源文件，请回到仓库根目录。若找不到 OWLAPI 包，检查 jar 的实际文件名和所在目录。
 
-### 第一次对照推理机
+### 结论答对了，理由也对吗？
 
-打开[完整案例的核对表](../../../examples/owl2/README.md#简体中文)。先预测删除 `PowerTool` 到 `Tool` 的子类公理后，能否仍然证明电钻是工具。先只考虑本章第一个代码块，再考虑完整文件。
+Agent 答：“电钻是工具，因为电动工具是工具的子类。”探针给出 `YES`。现在同事误删了这条子类公理。**如果自动测试只问“电钻是工具吗”，它能发现这次误删吗？**
+
+先在纸上试。只看本章第一个片段，遮住 `lib:PowerTool rdfs:subClassOf lib:Tool .`。电钻仍是电动工具，但这个片段里已经没有通向工具的依据。换成[完整文件](../../../examples/owl2/library.ttl)，还有哪些路可走？在纸上圈出每行中**被归为工具的那个对象**。
+
+| 路径 | 从哪条事实开始 | 用哪条公理，结论落在哪一端 |
+| --- | --- | --- |
+| 子类 | `drill a PowerTool` | `PowerTool` 是 `Tool` 的子类，原来那个个体也是工具 |
+| 定义域 | `drill normallyKeptAt eastSite` | 子属性先推出 `drill keptAt eastSite`。`keptAt` 的定义域是 `Tool`，所以看主语 |
+| 值域 | `loan17 forTool drill` | `forTool` 的值域是 `Tool`，所以看宾语。主语是那笔借用 |
+
+先预测三种情况。去掉子类公理会怎样？三条路都断开呢？从全部断开的状态出发，每次只恢复其中一条，分别够不够？
+
+#### 一次核对六种情况
+
+按上面的步骤准备好 JDK 和 jar 后，在仓库根目录运行下面一行。它读取仓库的原始案例，在内存中建立独立副本。你的 `study/library.ttl` 不参与这次核对，也不会被改写。
+
+~~~sh
+java -cp study/robot.jar examples/owl2/CheckLibrary.java examples/owl2/library.ttl
+~~~
 
 <details>
-<summary>核对两种输入</summary>
+<summary>找到六行 drill a Tool，核对预测</summary>
 
-第一个片段删去子类关系后没有别的证据。完整文件还有另一条推理路径，常设存放点推出 `keptAt`，其定义域又推出 Tool。还有一条，`loan17 forTool drill` 的值域同样推出 Tool。在副本中删掉 `lib:PowerTool a owl:Class ;` 下方的子类行，并一起删去文件末尾从 `[] a owl:Axiom` 开始的整段，它注释的正是这条公理。重跑第一条探针仍得到 YES。再删掉电钻的 `normallyKeptAt` 行和 loan17 的 `forTool` 行，结果才变成 UNKNOWN。恢复三行和注释。单看一个正确答案无法判断用了哪条路径。
+~~~text
+PASS drill a Tool | full graph | YES
+PASS drill a Tool | without subclass | YES
+PASS drill a Tool | none of the three | UNKNOWN
+PASS drill a Tool | subclass only | YES
+PASS drill a Tool | domain only | YES
+PASS drill a Tool | range only | YES
+~~~
+
+`PASS` 说明实测符合预期，最右列才是推理结果。第二行和第一行一样，因为存放和借用各自都足以证明结论。第三行还保留着资产编号等事实，但无法证明它是工具，也无法证明它一定不是工具，所以是 `UNKNOWN`。最后三行每次只保留表中的一条路径，分别验证它能独立起作用。
+
+如果误删子类公理，第一行仍会通过，`subclass only` 才会报 `expected YES, got UNKNOWN`。如果有人直接填入 `drill a Tool`，第三行又会意外得到 `YES`。这就是为什么既要单独保留每条路径，也要试着全部断开。
+
+</details>
+
+#### 自己动手查证
+
+用编辑器把 [examples/owl2/library.ttl](../../../examples/owl2/library.ttl) 另存为 `study/paths.ttl`。下列改动逐步累积，每一步都保存，再运行同一条命令。先确认未改的副本给出 `YES`。
+
+~~~sh
+java -cp study/robot.jar examples/Probe.java study/paths.ttl drill a Tool
+~~~
+
+1. 在 `lib:PowerTool a owl:Class ;` 下只删紧跟着的 `rdfs:subClassOf lib:Tool ;` 一行，保留标签和 `HandTool` 下的同名行。同时删除文件末尾从 `[] a owl:Axiom ;` 到 `lib:sourceNote` 行末句点的整段。这是[这条公理的标注](https://www.w3.org/TR/owl2-mapping-to-rdf/#Translation_of_Axioms_with_Annotations)。
+2. 在 `lib:drill` 下删掉 `lib:normallyKeptAt lib:eastSite ;`。先指出剩下的证据，再看结果。
+3. 在 `lib:loan17` 下删掉 `lib:forTool lib:drill ;`。保留时长和针对扳手的否定断言。
+
+<details>
+<summary>排查最后一步仍然得到 YES 的情况</summary>
+
+三次改动后依次应为 `YES → YES → UNKNOWN`。第二次仍有借用记录。第三次删掉它后，“借的不是扳手”也不能证明“借的是电钻”。
+
+先确认命令读的是 `study/paths.ttl`。再搜 `owl:annotatedSource lib:PowerTool`。实测在本课 ROBOT 1.9.11 中，若删了三行却留下末尾的公理标注块，加载后仍得到 `YES`。清掉那一整块再试。这里要区分文件如何被读取与[注释本身的含义](10-datatypes-metadata.md)。写一条来源说明不会给电钻增加类型。
+
+最后只恢复第 2 步的存放关系，应该又得到 `YES`。这时 Agent 可以引用存放记录和定义域来解释答案。电钻存放在东区，而存放关系的主语属于工具。此时若沿用最初的子类解释，结论仍然正确，理由却已经失去依据。
 
 </details>
 
