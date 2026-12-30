@@ -1,6 +1,6 @@
 # Ontology for AI
 
-**English** · [简体中文](README.zh-CN.md)　|　[Lesson 1](docs/en/book/01-why-ontology.md) · [Run the lab](#try-the-lab) · [Connect a local model](docs/en/book/20-agent.md) · [Full curriculum](#curriculum)
+**English** · [简体中文](README.zh-CN.md)　|　[Lesson 1](docs/en/book/01-why-ontology.md) · [Run the lab](#try-the-lab) · [Connect a local model](docs/en/book/20-agent.md) · [Palantir explained](docs/pltr/README.md) · [Full curriculum](#curriculum)
 
 **Two customers each order eight F7 filters from the same warehouse. Why should an AI agent propose six for one customer and zero for the other?**
 
@@ -71,6 +71,7 @@ The first tool trace ends in `draft`, with four units from B11 and two from B12.
 ## Pick a starting point
 
 - **New to ontologies?** Work through the two orders on paper in [Lesson 1](docs/en/book/01-why-ontology.md). Change one contract field to test why the decision flips.
+- **Curious about Palantir?** [Follow one order through Foundry and AIP](docs/pltr/README.md). Test how two correct drafts can overbook the same stock, without a Palantir account.
 - **Building an agent?** Follow the [ontology](examples/fulfillment/model.ttl), [lot query](examples/fulfillment/lots.rq), [decision function](examples/fulfillment/pipeline.py) and [tool permissions](examples/fulfillment/agent.py). [Chapter 20](docs/en/book/20-agent.md) swaps the fixed policy for a local model. [Chapter 21](docs/en/book/21-approval.md) simulates a competing reservation during approval.
 - **Integrating your own data?** Start with [Chapter 16](docs/en/book/16-business.md) and the [lab handbook](examples/fulfillment/README.md#english). Build the fulfillment project from an empty directory, onboard a new supplier and test releases, refusals and rollback.
 

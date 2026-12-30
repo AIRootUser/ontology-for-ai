@@ -1,6 +1,6 @@
 # Ontology for AI · 给 AI 开发者的本体实战课
 
-[English](README.md) · **简体中文**　|　[第一课](docs/zh-CN/book/01-why-ontology.md) · [跑一次实验](#跑一次实验) · [接入本地模型](docs/zh-CN/book/20-agent.md) · [完整目录](#curriculum)
+[English](README.md) · **简体中文**　|　[第一课](docs/zh-CN/book/01-why-ontology.md) · [跑一次实验](#跑一次实验) · [接入本地模型](docs/zh-CN/book/20-agent.md) · [拆解 Palantir](docs/pltr/README.zh-CN.md) · [完整目录](#curriculum)
 
 **同一份库存，两家客户都要 8 件 F7 滤芯。为什么 AI 助手建议给一家先备 6 件，另一家却是 0 件？**
 
@@ -71,6 +71,7 @@ REVIEW 可用 6 缺口 2 建议 0 仍待安排 8
 ## 从哪里开始学
 
 - **想先把概念想明白**　跟[第一课](docs/zh-CN/book/01-why-ontology.md)手算两张单，再只改一个合同字段，检验结果为何翻转。全程可以先用纸笔。
+- **想读懂 Palantir**　[跟一笔订单拆解 Foundry 和 AIP](docs/pltr/README.zh-CN.md)，亲手验证两份正确的草案怎样造成超卖。无需 Palantir 账号。
 - **正在写 Agent**　对照[本体](examples/fulfillment/model.ttl)、[批次查询](examples/fulfillment/lots.rq)、[决策函数](examples/fulfillment/pipeline.py)和[工具权限](examples/fulfillment/agent.py)。[第 20 章](docs/zh-CN/book/20-agent.md)把固定策略换成本地模型，[第 21 章](docs/zh-CN/book/21-approval.md)重现审批时库存被抢占。
 - **要接入自己的数据**　从[第 16 章](docs/zh-CN/book/16-business.md)开始，用[实验手册](examples/fulfillment/README.md#简体中文)从空目录搭建履约项目。最终接入新供应商，验证放行、拒绝和回滚。
 
