@@ -206,6 +206,24 @@ class Lab(unittest.TestCase):
                 self.assertEqual(state["trace"], ["read_order", "check_stock", "draft"])
                 self.assertEqual(state["rounds"][-1], {"allowed": ["explain", "draft"], "selected": "draft"})
 
+    def test_handbook_receipts(self):
+        handbook = (HERE / "README.md").read_text(encoding="utf-8").splitlines()
+        for lang in ("zh", "en"):
+            with tempfile.TemporaryDirectory() as tmp:
+                for mode, events, receipts in (("race", ["STALE_DRAFT"], 0),
+                                               ("retry", ["RESERVED", "ALREADY_RESERVED"], 1)):
+                    with self.subTest(lang=lang, mode=mode):
+                        folder = f"audit-{mode}"
+                        flags = ["--draft", "--simulate", mode, "--out", folder, "--lang", lang]
+                        self.assertIn("python examples/fulfillment/run.py " + " ".join(flags), handbook)
+                        subprocess.run([sys.executable, str(HERE / "run.py"), *flags], cwd=tmp,
+                                       capture_output=True, check=True)
+                        trace = Path(tmp) / folder / "trace.json"
+                        state = json.loads(trace.read_text(encoding="utf-8"))
+                        self.assertEqual(state["decision"]["proposed"], 6)
+                        self.assertEqual(state["simulation"]["events"], events)
+                        self.assertEqual(state["simulation"]["receipts"], receipts)
+
     def test_workshop_model(self):
         books = HERE.parents[1] / "docs"
         for chapter, syntax in [("17-design", "turtle"), ("18-integration", "python")]:
