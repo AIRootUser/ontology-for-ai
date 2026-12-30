@@ -193,6 +193,43 @@ class Practice(unittest.TestCase):
         self.assertIn("#L6 |", result)
         self.assertNotIn("#T103", result)
 
+    def test_catalog_label_collision(self):
+        catalog = (self.study / "catalog.ttl").read_text(encoding="utf-8")
+        original = catalog + "\n" + blocks("06b", "turtle")[-1]
+        renamed = original.replace('"钻拧工具"@zh', '"电钻"@zh')
+        names, passed, types = blocks("06b", "sparql")
+        search = self.save("names.rq", names)
+        evidence = self.save("passed.rq", passed)
+        base = "https://example.org/workshop#"
+
+        def rows(source, request):
+            result = self.practice("query", self.save("search.ttl", source), request)
+            return result.replace(base, "").splitlines()[1:-1]
+
+        library = ["T101 | drills | true", "T103 | drills | —"]
+        self.assertEqual(rows(original, search), library)
+        self.assertEqual(rows(renamed, search), ["R7 | driversAndDrills | false", *library])
+        self.assertEqual(rows(original, evidence), ["T101"])
+        self.assertEqual(rows(renamed, evidence), ["T101"])
+        repair_pass = renamed.replace(":passedWoodTest false", ":passedWoodTest true")
+        self.assertEqual(rows(repair_pass, search), ["R7 | driversAndDrills | true", *library])
+        self.assertEqual(rows(repair_pass, evidence), ["T101"])
+
+        recorded = renamed + "\n:T103 :passedWoodTest true ."
+        quoted = renamed + '\n:T103 :passedWoodTest "true" .'
+        self.assertEqual(rows(recorded, search), rows(quoted, search))
+        self.assertEqual(rows(recorded, evidence), ["T101", "T103"])
+        self.assertEqual(rows(quoted, evidence), ["T101"])
+
+        diagnostic = self.save("result-types.rq", types)
+        xsd = "http://www.w3.org/2001/XMLSchema#"
+        for source, kind in [(recorded, "boolean"), (quoted, "string")]:
+            with self.subTest(kind=kind):
+                self.assertEqual(rows(source, diagnostic), [
+                    f"T101 | true | {xsd}boolean",
+                    f"T103 | true | {xsd}{kind}",
+                ])
+
     def test_repair_handoff(self):
         text = blocks("06", "turtle")[-1]
         resend = text + "\n" + next(line for line in text.splitlines() if line.startswith(":W1 "))

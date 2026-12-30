@@ -81,7 +81,140 @@ Trace T101. Fill in `?concept = :drills`, follow `:powerTools` to `:equipment`, 
 
 Why separate the changes? If you change both conditions, zero rows could mean the ancestor was unreachable or the starting concept lacked a label in the chosen language.
 
-Check the SKOS sections on [labels](https://www.w3.org/TR/skos-reference/#labels), [semantic relations](https://www.w3.org/TR/skos-reference/#semantic-relations) and [mapping](https://www.w3.org/TR/skos-reference/#mapping).
+<a name="catalog-evidence"></a>
+
+## Test an agent's answer after a catalog rename
+
+A patron asks, “**Which items in the library’s drill category have passed the test for drilling through wood?**” The search box now covers the repair desk too. Work out which results belong in the answer before you run any code. You'll run two queries an agent could call, without starting a model.
+
+| Item | Entry | Preferred Chinese label | Test for this particular item |
+| --- | --- | --- | --- |
+| T101 | Library `:drills` | 电钻 (electric drills) | Passed |
+| T103 | Library `:drills` | 电钻 (electric drills) | No record |
+| R7 | Repair desk `:driversAndDrills` | 钻拧工具 (drills and drivers) | Failed |
+
+The repair desk changes its Chinese label to “电钻” too. **How many items match that exact label before and after the rename? Which items can the agent confirm for the patron each time?** Write down both lists. Assume at most one trusted, current test result per item.
+
+### Reproduce the label collision in a copy
+
+If you came straight from the home page, follow the [previous lesson](06-rdf-to-owl.md#desk) to set up Python and run `python examples/practice.py init` from the repository root. In your editor open [examples/fieldwork/catalog.ttl](../../../examples/fieldwork/catalog.ttl) and use **Save As** to create `study/search.ttl`. Keep all prefixes and facts. Append the following on new lines. The local property `:passedWoodTest` takes a Boolean result, `true` or `false`. Leave T103 without a test record.
+
+~~~turtle
+:T101 :passedWoodTest true .
+:R7 :category :driversAndDrills ; :passedWoodTest false .
+~~~
+
+Create `study/names.rq` with this query. Read the patterns inside `WHERE`. The first follows an item to an entry. The second looks for the Chinese label on that **same** `?concept`. The `OPTIONAL` pattern adds a test result for the item when available and keeps the row when it finds none. `ORDER BY` sorts the items so you can compare the runs.
+
+~~~sparql
+PREFIX : <https://example.org/workshop#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?item ?concept ?passed WHERE {
+  ?item :category ?concept .
+  ?concept skos:prefLabel "电钻"@zh .
+  OPTIONAL { ?item :passedWoodTest ?passed }
+}
+ORDER BY ?item
+~~~
+
+~~~sh
+python examples/practice.py query study/search.ttl study/names.rq
+~~~
+
+Run it once. In `study/search.ttl`, find the `:driversAndDrills` entry. **Replace** only `"钻拧工具"@zh` with `"电钻"@zh`, save and rerun. Avoid adding a second Chinese preferred label. Each entry can have at most one preferred label per language tag. Separate entries can share the same label.
+
+<details>
+<summary>Check both runs and identify the edge that changed</summary>
+
+Initially you see T101 and T103. R7 appears after the rename. The terminal prints full IRIs. This table shows just the part after `#`.
+
+| item | concept | passed |
+| --- | --- | --- |
+| R7 | driversAndDrills | `false` |
+| T101 | drills | `true` |
+| T103 | drills | `—` |
+
+R7 still points to the repair desk entry. Only the entry's `skos:prefLabel` changed. The query never followed `skos:closeMatch`. You can search both catalogs together. Merging their entries on the strength of a shared label would lose a difference in scope. The repair desk also accepts screwdrivers.
+
+R7 has a recorded failure. The practice tool prints `—` for an unbound value on T103. Its outcome is unknown. Sharing model D18 with T101 gives us no test result for T103.
+
+</details>
+
+### Turn both of the patron's conditions into a query
+
+Keep the shared label. Create `study/passed.rq`. The first pattern fixes the library entry by identifier. The second requires a pass for the **same item**. Neither condition depends on the display name.
+
+~~~sparql
+PREFIX : <https://example.org/workshop#>
+SELECT ?item WHERE {
+  ?item :category :drills .
+  ?item :passedWoodTest true .
+}
+ORDER BY ?item
+~~~
+
+~~~sh
+python examples/practice.py query study/search.ttl study/passed.rq
+~~~
+
+Restore the original repair desk label and run this query again. Then put the shared label back.
+
+**Try two independent checks.** Change R7's `false` to `true` and rerun both queries. Undo that change, append `:T103 :passedWoodTest true .` on a fresh line and rerun. Which edit changes the answer?
+
+<details>
+<summary>Check the evidence and write a reply to the patron</summary>
+
+Only T101 qualifies before and after the rename. What if you just kept the `true` rows from the label search? That looks correct at first, but it would include R7 as soon as R7 passed. The second query still excludes it because it belongs only to the repair desk entry. Recording a pass for T103 brings the result from one row to two.
+
+With only the rename, a suitable reply is “T101 has a recorded pass among the library’s drills. We still need to verify T103.” Nothing here establishes availability or a reservation. Revisit the library exercise above and try replacing the catalog entry, tool and test result with a subject heading, physical copy and shelf record.
+
+</details>
+
+### Both rows show `true`. Why is one item missing from the pass list?
+
+Continue with the last copy. Both entries are labeled “电钻”, R7 has `false`, and T101 and T103 each have one `true` result. Check that `passed.rq` returns T101 and T103. Now simulate an export error. In `study/search.ttl`, put double quotes around T103's value only. **Replace** the line with `:T103 :passedWoodTest "true" .` and remove the old version.
+
+Predict which list will change. Save and rerun both commands below. An assistant reads only the first result and says both tools passed. What should it check next?
+
+~~~sh
+python examples/practice.py query study/search.ttl study/names.rq
+python examples/practice.py query study/search.ttl study/passed.rq
+~~~
+
+<details>
+<summary>Inspect the types before reporting a pass for T103</summary>
+
+The search still shows `T103 | drills | true`. Only T101 remains on the pass list. The practice tool prints each value as text and leaves its type out of the display. Save the following query as `study/result-types.rq`. It finds library drills with recorded results and uses [`DATATYPE`](https://www.w3.org/TR/sparql11-query/#func-datatype) to show the type of each value in the third column.
+
+~~~sparql
+PREFIX : <https://example.org/workshop#>
+SELECT ?item ?passed (DATATYPE(?passed) AS ?type) WHERE {
+  ?item :category :drills .
+  ?item :passedWoodTest ?passed .
+}
+ORDER BY ?item
+~~~
+
+~~~sh
+python examples/practice.py query study/search.ttl study/result-types.rq
+~~~
+
+Read the names at the ends of the addresses.
+
+| Item | Displayed value | Type | Matches `passed.rq`? |
+| --- | --- | --- | --- |
+| T101 | `true` | `#boolean` | Yes |
+| T103 | `true` | `#string` | No |
+
+Under the [Turtle rules for literals](https://www.w3.org/TR/turtle/#literals), `true` is a Boolean and plain `"true"` is a string. Both lines parse. `passed.rq` looks for a record with the Boolean value `true` on that item.
+
+**Reply to the patron first.** “T101 has a recorded pass. T103's result arrived as text, so we need to check the original test report.” The type mismatch gives no evidence of a failed test. The assistant should leave the meaning of the text open until it can verify the source.
+
+**Verify the repair.** Suppose the original report confirms T103 passed and the exporter added quotes by mistake. Restore just that line to `:T103 :passedWoodTest true .`, save and rerun all three queries. The search display stays the same. T103's type changes to `#boolean` and the pass list contains T101 and T103 again.
+
+</details>
+
+Check the SKOS sections on [labels](https://www.w3.org/TR/skos-reference/#labels), [semantic relations](https://www.w3.org/TR/skos-reference/#semantic-relations) and [mapping](https://www.w3.org/TR/skos-reference/#mapping). See also [SPARQL optional patterns](https://www.w3.org/TR/sparql11-query/#optionals).
 
 ---
 
