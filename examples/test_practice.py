@@ -396,6 +396,42 @@ class Practice(unittest.TestCase):
                 self.assertIn(expected + " /", probe)
 
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
+    def test_site_count(self):
+        _, exact, shape = blocks("08c", "turtle")
+        minimum = exact.replace("owl:qualifiedCardinality", "owl:minQualifiedCardinality")
+        source = (self.study / "library.ttl").read_text(encoding="utf-8")
+        shapes = self.save("site-shape.ttl", shape)
+        east = "lib:unlocatedTool lib:keptAt lib:eastSite ."
+        depot = "lib:unlocatedTool lib:keptAt lib:depot ."
+        different = "lib:depot owl:differentFrom lib:eastSite ."
+        for case, additions, violation, identity in [
+            ("missing", [exact], "MinCount", "UNKNOWN"),
+            ("one", [exact, east], None, "UNKNOWN"),
+            ("duplicate", [exact, east, east], None, "UNKNOWN"),
+            ("two IDs", [exact, east, depot], "MaxCount", "YES"),
+            ("no upper bound", [minimum, east, depot], "MaxCount", "UNKNOWN"),
+            ("distinct sites", [minimum, east, depot, different], "MaxCount", "NO"),
+            ("conflict", [exact, east, depot, different], "MaxCount", "INCONSISTENT"),
+            ("old link removed", [exact, east, different], None, "NO"),
+        ]:
+            with self.subTest(case=case):
+                path = self.save("site-count.ttl", "\n".join([source, *additions]))
+                report = self.run_case(sys.executable, "-m", "pyshacl", "-i", "none", "-s",
+                                       shapes, path, success=violation is None)
+                self.assertIn(f"Conforms: {violation is None}", report)
+                if violation:
+                    for field in (violation + "ConstraintComponent", "Focus Node: lib:unlocatedTool",
+                                  "Result Path: lib:keptAt", "Results (1)"):
+                        self.assertIn(field, report)
+                probe = ("java", "-cp", JAR, HERE / "Probe.java", path)
+                answer = self.run_case(*probe, "depot", "same", "eastSite",
+                                       success=identity != "INCONSISTENT")
+                self.assertIn(identity + " /", answer)
+                if case == "missing":
+                    self.assertIn("YES /", self.run_case(*probe, "unlocatedTool", "a", "StoredTool"))
+                    self.assertIn("UNKNOWN /", self.run_case(*probe, "unlocatedTool", "keptAt", "eastSite"))
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_north(self):
         shutil.copyfile(JAR, self.study / "robot.jar")
         model = (self.study / "north.ttl").read_text(encoding="utf-8") + blocks("15", "turtle")[0]
