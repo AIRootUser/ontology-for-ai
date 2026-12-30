@@ -6,7 +6,7 @@
 
 **任务**　打开[第 6 章](06-rdf-to-owl.md#desk)生成的 `study/repair.ttl`，它是[待修模型](../../../examples/model-clinic/starter.ttl)的副本。保留原有实物、维修单和“工具与站点互斥”的约定。用通用公理修复两处问题。先用纸笔做也可以。
 
-## 先签下七条验收条件
+## 检查七项推理结论和两项原始数据要求
 
 | 编号 | 模型必须支持的判断 |
 | --- | --- |
@@ -17,6 +17,10 @@
 | E | 任何满足上述两个条件的对象，都属于有单工具 |
 | F | 根据给出的事实，电钻属于有单工具 |
 | G | 锯是工具，关于它有没有维修单，两种可能都保留 |
+| H | 保留原文明确写出的四条事实。电钻和锯各自是工具，电钻关联 job7，job7 是维修单 |
+| I | 让推理机得出电钻属于 `TicketedTool`，不在输入中直接填写这个类型 |
+
+A 至 G 检查模型的逻辑结论。H 和 I 核对推理前提交的事实。可以先看[单号实验](#ticket-evidence)，判断分类正确时还有哪些原始信息可能丢失。
 
 先画两张小图。第一张图区分“属于哪个类”和“与谁有关”。第二张图把 D、E 的箭头各画一次。预测哪些检查会失败，再运行命令。按[第 7 章](07-core-owl.md#probe)准备 JDK 17 与 `study/robot.jar`，从仓库根目录运行。
 
@@ -24,7 +28,7 @@
 java -cp study/robot.jar examples/model-clinic/CheckRepair.java study/repair.ttl
 ~~~
 
-初始文件应报告 **B、C、E、F** 失败，进程返回非零。修复后重跑同一命令，整体检查与 A 至 G 应全部通过。
+初始文件应报告 **B、C、E、F** 失败，进程返回非零。修复后重跑同一命令，整体检查与 A 至 I 应全部通过。
 
 ```mermaid
 flowchart TD
@@ -90,18 +94,81 @@ flowchart TD
 
 业务人员承诺两个方向都成立。把 TicketedTool 的 `rdfs:subClassOf` 改为 `owl:equivalentClass`，保留整个交集。也可以用两条方向相反的子类公理。对照[参考模型](../../../examples/model-clinic/solution.ttl)和[检查器](../../../examples/model-clinic/CheckRepair.java)。
 
-试试只给电钻手填 TicketedTool。F 会通过，E 仍失败，因为另一件符合条件的工具可以留在类外。再比较锯的两种解释，一种有尚未记录的维修单，另一种确实没有。没有更多事实时两种解释都成立，G 同时检查正反两边均无法推出。
+在第一轮修完后，试试只给电钻手填 TicketedTool。F 会通过，但 E 和 I 失败。另一件符合条件的工具仍可以留在类外。撤销手填的类型再做第二轮。再比较锯的两种解释，一种有尚未记录的维修单，另一种确实没有。没有更多事实时两种解释都成立，G 同时检查正反两边均无法推出。
 
 </details>
 
 <details>
 <summary>用同一个个体复核两次修改</summary>
 
-第一轮后，推理树中 `MobileBench` 应回到 `Tool` 下，电钻仍缺少 `TicketedTool`。第二轮后，再点 `drill`。下图使用参考文件 `solution.ttl`。原有的 `Tool` 和 `hasTicket job7` 没变，新增的推理类型是 `TicketedTool`。若它是你手填的，回头查 E。再点 `saw`，面板没有列出该类型，正反两面是否都推不出仍要看 G。
+第一轮后，推理树中 `MobileBench` 应回到 `Tool` 下，电钻仍缺少 `TicketedTool`。第二轮后，再点 `drill`。下图使用参考文件 `solution.ttl`。原有的 `Tool` 和 `hasTicket job7` 没变，新增的推理类型是 `TicketedTool`。若它是你手填的，回头查 E 和 I。再点 `saw`，面板没有列出该类型，正反两面是否都推不出仍要看 G。
 
 ![参考解中电钻保留 hasTicket job7，浅黄色的 TicketedTool 来自推理](../../../examples/protege/ticket.png)
 
 </details>
+
+<a name="ticket-evidence"></a>
+
+## 电钻还在名单里，Agent 能报出原单号吗？
+
+**先预测。** 客服要把电钻的维修进度发给客户。文件里写着“电钻是有单工具”，另有一张单叫 `job7`，却找不到从电钻到这张单的关联。即使 F 通过，Agent 能说“正在处理的是 job7”吗？
+
+先把修好的 `study/repair.ttl` 另存为 `study/clinic.ttl`。若要单独做本实验，也可以从[参考解](../../../examples/model-clinic/solution.ttl)复制。保留原件，只修改副本。把下面的查询存为 `study/clinic.rq`。第一个匹配条件沿电钻的关联找单，第二个要求这张单被明确登记为 `Ticket`。
+
+~~~sparql
+PREFIX : <https://example.org/clinic#>
+SELECT ?ticket WHERE {
+  :drill :hasTicket ?ticket .
+  ?ticket a :Ticket .
+}
+ORDER BY ?ticket
+~~~
+
+在仓库根目录逐行运行。查询读取原图，不加 `--rl`。先用修好的副本核对，应查到一行 `https://example.org/clinic#job7`，检查器全部通过。
+
+~~~sh
+python examples/practice.py query study/clinic.ttl study/clinic.rq
+java -cp study/robot.jar examples/model-clinic/CheckRepair.java study/clinic.ttl
+~~~
+
+下面三次实验**每次都从修好的副本重新开始**，保留原来的 `:job7` 和 `:saw` 两行。每次保存后重跑两条命令，记下查询返回的单号、F 的结果和全部失败字母。故意改坏的版本会以非零退出码结束。
+
+**① 保留单号，手填分类。** 在文件末尾追加一行。
+
+~~~turtle
+:drill a :TicketedTool .
+~~~
+
+**② 用分类替换关联。** 这次不要追加。把原来以 `:drill a` 开头、含 `:hasTicket :job7` 的整行替换为下面这行。
+
+~~~turtle
+:drill a owl:NamedIndividual, :Tool, :TicketedTool .
+~~~
+
+**③ 换成另一张真有编号的单。** 从修好的副本出发，把原来的电钻行替换为以下两行。
+
+~~~turtle
+:drill a owl:NamedIndividual, :Tool ; :hasTicket :job8 .
+:job8 a owl:NamedIndividual, :Ticket .
+~~~
+
+<details>
+<summary>核对单号，解释为什么 F 三次都通过</summary>
+
+| 输入 | 原图查询 | F | 失败项 |
+| --- | --- | --- | --- |
+| 修好后的对照 | `job7` | 通过 | 无 |
+| ① 手填分类 | `job7` | 通过 | I |
+| ② 用分类替换关联 | 0 行 | 通过 | H、I |
+| ③ 换单 | `job8` | 通过 | H |
+
+① 的结论正确，但你把要推断的答案写进了输入。I 专门查这一点。② 仍然满足“至少有一张维修单”。设想电钻关联了一张尚未命名的单，`job7` 属于另一件工具，所有公理依然成立。于是既不能指定 `job7`，也不能把 0 行解释为没有单。③ 查到了单号，数量也对，原来的关联却丢了。
+
+先看 `FAIL H` 上方的 `Missing assertion`。若看到 `ObjectPropertyAssertion` 和 `hasTicket`、`drill`、`job7`，缺的是原有的关联。若查到了 `job7` 但 H 仍失败，再检查 `:drill` 和 `:saw` 的类型列表里是否都明确写了 `:Tool`。只靠推理补出类型也会丢失原记录。H 和 I 检查的是文件中声明的事实，允许换行、调整顺序和添加公理注释。
+
+</details>
+
+**修复并交接。** 恢复最初的电钻行，去掉额外的分类或测试单，重新确认 `job7` 和全部通过。交卷时附上这行查询结果。把问题换成一张“已退款”订单。若系统没有保留订单与退款流水的关联，Agent 可以报告已知状态，但要先向支付系统核实流水号，不能拿另一笔退款的编号来填。
 
 ## 交卷前，做一次破坏性预测
 
@@ -110,7 +177,7 @@ flowchart TD
 <details>
 <summary>核对并决定是否进入第三阶段</summary>
 
-原版由 b 同时属于互斥类而矛盾，检查器会在 A 之前停止。修复版允许一个未命名的站点，仍然一致。交付模型、两轮失败编号和两个反例。若说不清空类，回看[第 3 章](03-thinking-in-models.md)。若把条件箭头画反，回看[第 8.2 节](08b-restrictions.md)。通过后进入[第 12 章](12-capstone.md)，检验能否把逻辑结论转成可查的数据。
+原版由 b 同时属于互斥类而矛盾，检查器会在 A 之前停止。修复版允许一个未命名的站点，仍然一致。交付模型、两轮失败编号、原单号查询结果和两个反例。若说不清空类，回看[第 3 章](03-thinking-in-models.md)。若把条件箭头画反，回看[第 8.2 节](08b-restrictions.md)。通过后进入[第 12 章](12-capstone.md)，检验能否把逻辑结论转成可查的数据。
 
 </details>
 

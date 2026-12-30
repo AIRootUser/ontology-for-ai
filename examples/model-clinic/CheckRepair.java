@@ -6,6 +6,8 @@ import org.semanticweb.HermiT.ReasonerFactory;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.IRI;
 import org.semanticweb.owlapi.model.OWLDataFactory;
+import org.semanticweb.owlapi.model.parameters.AxiomAnnotations;
+import org.semanticweb.owlapi.model.parameters.Imports;
 import org.semanticweb.owlapi.profiles.OWL2DLProfile;
 
 class CheckRepair {
@@ -37,8 +39,11 @@ class CheckRepair {
         var drill = d.getOWLNamedIndividual(iri("drill"));
         var saw = d.getOWLNamedIndividual(iri("saw"));
         var somewhere = d.getOWLObjectSomeValuesFrom(d.getOWLObjectProperty(iri("locatedAt")), site);
-        var withTicket = d.getOWLObjectSomeValuesFrom(
-                d.getOWLObjectProperty(iri("hasTicket")), d.getOWLClass(iri("Ticket")));
+        var ticket = d.getOWLClass(iri("Ticket"));
+        var job7 = d.getOWLNamedIndividual(iri("job7"));
+        var hasTicket = d.getOWLObjectProperty(iri("hasTicket"));
+        var withTicket = d.getOWLObjectSomeValuesFrom(hasTicket, ticket);
+        var drillType = d.getOWLClassAssertionAxiom(ticketed, drill);
         var criteria = d.getOWLObjectIntersectionOf(tool, withTicket);
 
         var r = new ReasonerFactory().createReasoner(model);
@@ -53,11 +58,28 @@ class CheckRepair {
                     && r.isEntailed(d.getOWLSubClassOfAxiom(bench, d.getOWLObjectIntersectionOf(tool, somewhere))));
             check("D. Every ticketed tool meets both criteria", r.isEntailed(d.getOWLSubClassOfAxiom(ticketed, criteria)));
             check("E. The criteria suffice for any tool", r.isEntailed(d.getOWLSubClassOfAxiom(criteria, ticketed)));
-            check("F. The drill is classified", r.isEntailed(d.getOWLClassAssertionAxiom(ticketed, drill)));
+            check("F. The drill is classified", r.isEntailed(drillType));
             check("G. The saw is a tool and its ticket status is unknown",
                     r.isEntailed(d.getOWLClassAssertionAxiom(tool, saw))
                     && !r.isEntailed(d.getOWLClassAssertionAxiom(ticketed, saw))
                     && !r.isEntailed(d.getOWLClassAssertionAxiom(ticketed.getComplementNNF(), saw)));
+
+            // Entailed facts can survive the loss of the original service record.
+            var originalFacts = List.of(
+                    d.getOWLClassAssertionAxiom(tool, drill),
+                    d.getOWLClassAssertionAxiom(tool, saw),
+                    d.getOWLObjectPropertyAssertionAxiom(hasTicket, drill, job7),
+                    d.getOWLClassAssertionAxiom(ticket, job7));
+            boolean intact = true;
+            for (var fact : originalFacts) {
+                if (!model.containsAxiom(fact, Imports.EXCLUDED, AxiomAnnotations.IGNORE_AXIOM_ANNOTATIONS)) {
+                    System.out.println("Missing assertion / 缺少原始事实 " + fact);
+                    intact = false;
+                }
+            }
+            check("H. Keep the original tool types and the drill's job7 ticket", intact);
+            check("I. No direct TicketedTool assertion for the drill",
+                    !model.containsAxiom(drillType, Imports.EXCLUDED, AxiomAnnotations.IGNORE_AXIOM_ANNOTATIONS));
         } finally {
             r.dispose();
         }

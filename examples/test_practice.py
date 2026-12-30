@@ -230,6 +230,42 @@ class Practice(unittest.TestCase):
                     f"T103 | true | {xsd}{kind}",
                 ])
 
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run the repair assessment")
+    def test_repair_evidence(self):
+        clinic = HERE / "model-clinic"
+        source = (clinic / "solution.ttl").read_text(encoding="utf-8")
+        _, direct, lost, swapped = blocks("11b", "turtle")
+        request = self.save("clinic.rq", blocks("11b", "sparql")[0])
+        drill = ":drill a owl:NamedIndividual, :Tool ; :hasTicket :job7 ."
+        self.assertEqual(source.count(drill), 1)
+        note = """
+[] a owl:Axiom ; owl:annotatedSource :drill ; owl:annotatedProperty :hasTicket ;
+   owl:annotatedTarget :job7 ; rdfs:comment "Original record" .
+"""
+        for case, data, failed, tickets in [
+            ("starter", (self.study / "repair.ttl").read_text(encoding="utf-8"), "BCEF", ["job7"]),
+            ("solution", source, "", ["job7"]),
+            ("annotated link", source + note, "", ["job7"]),
+            ("asserted answer", source + direct, "I", ["job7"]),
+            ("lost link", source.replace(drill, lost), "HI", []),
+            ("wrong ticket", source.replace(drill, swapped), "H", ["job8"]),
+            ("inferred ticket type", source.replace(", :Ticket .", " .") +
+             ":hasTicket rdfs:range :Ticket .", "H", []),
+            ("inferred drill type", source.replace(", :Tool ; :hasTicket", " ; :hasTicket") +
+             ":hasTicket rdfs:domain :Tool .", "H", ["job7"]),
+            ("inferred saw type", source.replace(":saw a owl:NamedIndividual, :Tool .",
+                                                   ":saw a owl:NamedIndividual, :MobileBench ."), "H", ["job7"]),
+        ]:
+            with self.subTest(case=case):
+                path = self.save("clinic.ttl", data)
+                result = self.run_case("java", "-cp", JAR, clinic / "CheckRepair.java", path,
+                                       success=not failed)
+                self.assertEqual(re.findall(r"^FAIL ([A-I])\.", result, re.M), list(failed))
+                self.assertEqual(re.findall(r"^(?:PASS|FAIL) ([A-I])\.", result, re.M), list("ABCDEFGHI"))
+                self.assertEqual("Missing assertion" in result, "H" in failed)
+                rows = self.practice("query", path, request).splitlines()[1:-1]
+                self.assertEqual(rows, ["https://example.org/clinic#" + name for name in tickets])
+
     def test_repair_handoff(self):
         text = blocks("06", "turtle")[-1]
         resend = text + "\n" + next(line for line in text.splitlines() if line.startswith(":W1 "))

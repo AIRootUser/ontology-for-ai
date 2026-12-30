@@ -6,7 +6,7 @@ The library wants to register mobile workbenches and list tools with service tic
 
 **Assignment.** Open `study/repair.ttl`, the [starter](../../../examples/model-clinic/starter.ttl) copied in [Chapter 6](06-rdf-to-owl.md#desk). Preserve the items, ticket and decision that tools and sites are disjoint. Repair the two modeling mistakes with general axioms. You can start on paper.
 
-## Agree on seven acceptance tests
+## Check seven logical conclusions and two requirements for the source data
 
 | ID | Required behavior |
 | --- | --- |
@@ -17,6 +17,10 @@ The library wants to register mobile workbenches and list tools with service tic
 | E | Anything meeting both conditions qualifies as a ticketed tool |
 | F | The given drill qualifies |
 | G | The saw is a tool. Whether it has a ticket stays open |
+| H | Keep the four explicit facts from the starter. The drill and saw are tools, the drill links to job7 and job7 is a ticket |
+| I | Leave the drill's `TicketedTool` type for the reasoner to infer |
+
+A through G ask what follows from the model. H and I inspect the submitted facts before inference. Try the [ticket exercise](#ticket-evidence) to see how a correct classification can hide a lost record.
 
 Draw a membership arrow and a relationship arrow. Then draw the directions of D and E separately. Predict the failures before running the checker. Prepare JDK 17 and `study/robot.jar` in [Chapter 7](07-core-owl.md#probe) and run from the repository root.
 
@@ -24,7 +28,7 @@ Draw a membership arrow and a relationship arrow. Then draw the directions of D 
 java -cp study/robot.jar examples/model-clinic/CheckRepair.java study/repair.ttl
 ~~~
 
-Expect **B, C, E and F** to fail on the starter, with a nonzero exit code. After your repair, run the same command. The overall check and A through G should pass.
+Expect **B, C, E and F** to fail on the starter, with a nonzero exit code. After your repair, run the same command. The overall check and A through I should pass.
 
 ```mermaid
 flowchart TD
@@ -90,18 +94,81 @@ Call the set of ticketed tools T and the set of tools with a ticket C. The origi
 
 The business definition promises both directions. Change `rdfs:subClassOf` on TicketedTool to `owl:equivalentClass` and keep the entire intersection. Two opposite subclass axioms work too. Compare the [reference solution](../../../examples/model-clinic/solution.ttl) and [checker](../../../examples/model-clinic/CheckRepair.java).
 
-Try adding a TicketedTool assertion just for the drill. F passes while E still fails. Another qualifying tool could still fall outside the class. For the saw, one possible world has an unrecorded ticket and another has none. G checks that neither membership nor its complement follows.
+After round one, try adding a TicketedTool assertion just for the drill. F passes while E and I fail. Undo that assertion before round two. Another qualifying tool could still fall outside the class. For the saw, one possible world has an unrecorded ticket and another has none. G checks that neither membership nor its complement follows.
 
 </details>
 
 <details>
 <summary>Compare the same individual after each edit</summary>
 
-After the first repair, `MobileBench` should be back under `Tool` in the inferred tree. The drill still lacks `TicketedTool`. After the second, click `drill` again. This screenshot uses the reference file `solution.ttl`. The original `Tool` and `hasTicket job7` remain, and HermiT infers `TicketedTool`. If you entered it yourself, revisit E. Select `saw` next. Its panel omits that type. Use G to test whether both the claim and its negation remain unproved.
+After the first repair, `MobileBench` should be back under `Tool` in the inferred tree. The drill still lacks `TicketedTool`. After the second, click `drill` again. This screenshot uses the reference file `solution.ttl`. The original `Tool` and `hasTicket job7` remain, and HermiT infers `TicketedTool`. If you entered it yourself, revisit E and I. Select `saw` next. Its panel omits that type. Use G to test whether both the claim and its negation remain unproved.
 
 ![The repaired drill still has hasTicket job7 and the pale yellow TicketedTool row is inferred](../../../examples/protege/ticket.png)
 
 </details>
+
+<a name="ticket-evidence"></a>
+
+## The drill is on the list. Can the agent name its original ticket?
+
+**Predict first.** Support needs to send a repair update. The file says the drill is a ticketed tool and lists a ticket called `job7`. There is no link from the drill to that ticket. Even if F passes, can the agent tell the customer that the repair is on job7?
+
+Save a copy of your repaired `study/repair.ttl` as `study/clinic.ttl`. To try this exercise separately, copy the [reference solution](../../../examples/model-clinic/solution.ttl) instead. Edit only the copy. Save this query as `study/clinic.rq`. The first pattern follows the drill's ticket link. The second requires that ticket to have an explicit `Ticket` type.
+
+~~~sparql
+PREFIX : <https://example.org/clinic#>
+SELECT ?ticket WHERE {
+  :drill :hasTicket ?ticket .
+  ?ticket a :Ticket .
+}
+ORDER BY ?ticket
+~~~
+
+Run these commands separately from the repository root. Read the original graph without `--rl`. Start with the repaired copy. Expect one row, `https://example.org/clinic#job7`, and all checks passing.
+
+~~~sh
+python examples/practice.py query study/clinic.ttl study/clinic.rq
+java -cp study/robot.jar examples/model-clinic/CheckRepair.java study/clinic.ttl
+~~~
+
+**Start each trial from a fresh copy of the repaired file.** Keep the original `:job7` and `:saw` lines. Run both commands after each edit. Record the ticket ID, the result of F and every failed letter. The deliberately broken versions exit with a nonzero status.
+
+**① Keep the ticket and assert the classification.** Append one line at the end.
+
+~~~turtle
+:drill a :TicketedTool .
+~~~
+
+**② Replace the link with the classification.** This time replace the whole line starting with `:drill a` and containing `:hasTicket :job7` with this line.
+
+~~~turtle
+:drill a owl:NamedIndividual, :Tool, :TicketedTool .
+~~~
+
+**③ Substitute a different ticket with a valid ID.** In a fresh repaired copy, replace the original drill line with these two lines.
+
+~~~turtle
+:drill a owl:NamedIndividual, :Tool ; :hasTicket :job8 .
+:job8 a owl:NamedIndividual, :Ticket .
+~~~
+
+<details>
+<summary>Compare ticket IDs and explain why F passes in every trial</summary>
+
+| Input | Original graph query | F | Failed checks |
+| --- | --- | --- | --- |
+| Repaired baseline | `job7` | Pass | None |
+| ① Assert the classification | `job7` | Pass | I |
+| ② Replace the link | 0 rows | Pass | H, I |
+| ③ Substitute another ticket | `job8` | Pass | H |
+
+In ① the classification is correct, but you supplied the answer that the exercise asks the reasoner to derive. Check I detects that shortcut. In ② the drill still has at least one ticket under the definition. Imagine an unnamed ticket for the drill and job7 for another tool. Every axiom can hold. You cannot identify job7 as the drill's ticket or treat zero rows as proof that no ticket exists. In ③ even the row count looks right, yet the original link is gone.
+
+For each missing fact, look just above `FAIL H` for `Missing assertion`. For example, `ObjectPropertyAssertion` with `hasTicket`, `drill` and `job7` points to the original link. If you see `job7` and H still fails, check that both `:drill` and `:saw` explicitly have type `:Tool`. Inferring a type can conceal the loss of an original record. H and I inspect assertions in this file, allowing changes to line breaks, order and axiom annotations.
+
+</details>
+
+**Repair and hand off.** Restore the original drill line and remove any extra classification or test ticket. Confirm `job7` and all checks again. Include that query result in your submission. Now consider an order marked “refunded.” If the link to the refund transaction is missing, the agent can report the known status but must verify the transaction ID with the payment system before quoting it. An ID from another refund cannot fill the gap.
 
 ## Before handing in your work, predict one more failure
 
@@ -110,7 +177,7 @@ Add `:b a owl:NamedIndividual, :MobileBench .` to a fresh starter copy. Add the 
 <details>
 <summary>Check your explanation and decide whether to continue</summary>
 
-In the original, b belongs to disjoint classes and the checker stops before A. The repaired model permits an unnamed site and stays consistent. Hand in the model, failed IDs after each round and two counterexamples. Revisit [Chapter 3](03-thinking-in-models.md) for empty classes or [Lesson 8.2](08b-restrictions.md) for the direction of a restriction. Continue to [Chapter 12](12-capstone.md) to find out how an inference becomes queryable.
+In the original, b belongs to disjoint classes and the checker stops before A. The repaired model permits an unnamed site and stays consistent. Hand in the model, failed IDs after each round, the original ticket query result and two counterexamples. Revisit [Chapter 3](03-thinking-in-models.md) for empty classes or [Lesson 8.2](08b-restrictions.md) for the direction of a restriction. Continue to [Chapter 12](12-capstone.md) to find out how an inference becomes queryable.
 
 </details>
 
