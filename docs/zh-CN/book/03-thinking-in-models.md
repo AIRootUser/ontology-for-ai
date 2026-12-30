@@ -2,7 +2,7 @@
 
 [English](../../en/book/03-thinking-in-models.md) · [学习路线](../../../README.zh-CN.md) · [术语表](reference.md) · [按主题查阅](coverage.md)
 
-“图里没写 T-101 在东区”，这句话有三种读法：这一行数据缺失，当前业务查不到它，或者我们掌握了它不在东区的证据。学好 OWL 最重要的一步，是把这三种意思分开。
+柜台助手查了东区的存放记录，返回 0 行。顾客问：“所以 T-101 肯定不在东区？”先别急着答。查询可能漏掉了记录，文件可能根本没写地点，也可能另有一条记录明确排除了东区。即使查到西区，允许多个存放点时也排除不了东区。
 
 <a name="p-3"></a>
 
@@ -42,6 +42,137 @@ flowchart LR
 | 整体不一致？ | 找不到任何情况满足全部前提 | 例如同时声明它在东区与它不在东区 |
 
 这种推理使用**开放世界假设**。你当前拿到的图只是对现实的部分描述。真实情况依然可以确定，只是这份知识不足以确定它。实际建模时可以在明确需要的地方加入否定断言、互斥或局部完备的条件。
+
+## 同一句话查出 0 行，助手能回答“没有”吗？
+
+顾客问：“17 号借用单里也有扳手吗？”已知单里有电钻，电钻和扳手是两件工具。**这张单允许包含多件工具。** 固定问题和借用单，准备两张可以拿起或放下的证据卡。
+
+- **正卡**写着“17 号单包含这把扳手”。
+- **负卡**写着“17 号单明确排除了这把扳手”。这是一条**否定断言**，需要有来源。查不到正卡时，不能自己补一张负卡。
+
+一个简单查询只找正卡，找到就返回一行。先画四格，分别放上 A 只有负卡、B 两张都没有、C 只有正卡、D 两张都有。每格写下查询行数和你会给顾客的答复。**哪两格行数相同，答复却不同？**
+
+<details>
+<summary>逐格核对证据，再决定助手能说什么</summary>
+
+| 情况 | 查询行数 | 推理检查 | 可以给出的答复 |
+| --- | ---: | --- | --- |
+| A 只有负卡 | 0 | `NO` | 这张单明确排除了这把扳手。 |
+| B 两张都没有 | 0 | `UNKNOWN` | 能确认有电钻。扳手还要查原单。 |
+| C 只有正卡 | 1 | `YES` | 这张单同时包含电钻和扳手。 |
+| D 两张都有 | 1 | `INCONSISTENT` | 两条记录互相冲突，先暂停办理，核对来源。 |
+
+**怎样证明 B 是未知？** 画一张只借电钻的单，再画一张同时借电钻和扳手的单。两张都符合 B 的证据，答案却相反。A 的负卡排除了第二张，C 的正卡排除了第一张。到了 D，任何一张单都得同时包含和排除同一把扳手，做不到。
+
+所以先检查前提能否同时成立。通过后才问“能证明有吗”“能证明没有吗”。如果你在 B 答了“没有”，试着找出哪条证据禁止多借一件。如果你在 D 答了“有”，检查自己的查询读过负卡没有。
+
+</details>
+
+<a name="evidence-lab"></a>
+
+<details>
+<summary>可选实验 · 用随书文件复现四格，学完第 7 章再回来也可以</summary>
+
+按[第 6 章前两步](06-rdf-to-owl.md#desk)建好 Python 环境和 `study/`，按[第 7 章](07-core-owl.md#probe)准备并核验 Java 和 `robot.jar`。从仓库根目录操作。如果已经有同名练习文件，先把它们另存备份。将[完整案例](../../../examples/owl2/library.ttl)另存为 `study/evidence.ttl`。以下只编辑这份副本，保留原有电钻记录。文件里的单件限制针对 `SingleToolLoan`，没有把 `loan17` 限定为单件借用。
+
+在副本末尾附近找下面四行。依次读出主语 `loan17`、关系 `forTool`、对象 `wrench`。开头的 `NegativePropertyAssertion` 否定了这整个关系。四行合起来是一张负卡。
+
+~~~turtle
+[] a owl:NegativePropertyAssertion ;
+    owl:sourceIndividual lib:loan17 ;
+    owl:assertionProperty lib:forTool ;
+    owl:targetIndividual lib:wrench .
+~~~
+
+下面一行是正卡，先别加。
+
+~~~turtle
+lib:loan17 lib:forTool lib:wrench .
+~~~
+
+在 `study/wrench.rq` 中保存以下查询。`VALUES` 固定单号，下一行只找这张单指向扳手的正向记录。
+
+~~~sparql
+PREFIX lib: <https://example.org/ontology-course/library#>
+SELECT ?loan WHERE {
+  VALUES ?loan { lib:loan17 }
+  ?loan lib:forTool lib:wrench .
+}
+~~~
+
+每次保存副本后都跑同样两条命令。第一条只数原始图里的匹配行，第二条用推理机检查整份副本。
+
+~~~sh
+python examples/practice.py query study/evidence.ttl study/wrench.rq
+java -cp study/robot.jar examples/Probe.java study/evidence.ttl loan17 forTool wrench
+~~~
+
+1. **A**　直接运行。对照上表第一行。
+2. **B**　删掉负卡的完整四行，保存再跑。若仍是 `NO`，检查是否改错了文件。
+3. **C**　在 B 末尾另起一行加正卡，保存再跑。若仍是 0 行，核对大小写和结尾的句点。
+4. **D**　保留正卡，把负卡四行也贴回末尾。查询仍有一行。第二条命令会以非零状态退出，在异常中找 `INCONSISTENT`。拼写或解析报错不算通过。
+
+**试试单件限制。** 从 D 拿掉两张卡，先确认回到 B 的 0 行和 `UNKNOWN`。现在只加下面一行，规定这张单恰好借一件工具。查询行数会变吗？还需要负卡才能回答“没有”吗？
+
+~~~turtle
+lib:loan17 a lib:SingleToolLoan .
+~~~
+
+重跑得到 0 行和 `NO`。单里已有电钻，文件还写了扳手与电钻不同（`owl:differentFrom`）。如果再包含扳手就超过一件。这次是**推出来的否定**，可以指出三条依据。
+
+**只删掉“不同”，答案就会变吗？** 保留单件限制和电钻记录，仍然不放正卡和负卡。下面两次修改依次累积。每次先预测，再保存副本并重跑两条命令。
+
+1. 在 `lib:wrench` 的记录中删掉 `owl:differentFrom lib:drill .`，把紧挨着的上一行 `lib:assetCode "T-101"` 末尾的分号改成句点。结果仍是 0 行、`NO`。还有一条证明路径。电钻属于电动工具，扳手属于手动工具，[两个类互斥](https://www.w3.org/TR/owl2-direct-semantics/#Class_Expression_Axioms)，同一件实物不能同时属于这两类。
+2. 只在 `lib:HandTool a owl:Class` 这一段删掉 `owl:disjointWith lib:PowerTool .`，同样把上一行末尾的分号改成句点。这次是 0 行、`UNKNOWN`。两种解释都成立。若两个名字指同一件工具，唯一的名额已经包含它。若指两件，扳手就不在单上。撤掉差异证据并不能证明两者相同。
+
+这是在副本里测试证明需要哪些前提。用原文件重新复制一份覆盖 `study/evidence.ttl`，重跑确认恢复 A 的 0 行和 `NO`。
+
+</details>
+
+<a name="zero-rows"></a>
+
+### 同样是 0 行，为什么有四种答复？
+
+柜台和仓库各有一份记录。柜台的 `desk17` 写着借了扳手。仓库的 `loan17` 只写了电钻，仍允许借多件。助手在两份记录中只查 `loan17` 有没有直接连到扳手。两边的单号都带 17，能直接把柜台的记录算进去吗？
+
+在纸上写下四次答复。① 还没核对两个单号。② 找到原始凭据，确认它们是同一笔借用。③ 又收到仓库对 `loan17` 的负卡。④ 在副本里只撤回第二步的身份确认，保留负卡。每步都问“`loan17` 借了这把扳手吗？”
+
+<details>
+<summary>核对四次答复，找出每一步改变的证据</summary>
+
+| 步骤 | 原始查询 | 推理检查 | 给柜台的理由 |
+| --- | ---: | --- | --- |
+| ① 只有柜台记录能确认扳手 | 0 | `UNKNOWN` | 还不知道是不是同一笔。仅凭尾号不能认单 |
+| ② 核实同一笔 | 0 | `YES` | 柜台记录里的扳手也属于仓库所说的这笔借用 |
+| ③ 再放上负卡 | 0 | `INCONSISTENT` | 同一笔借用既包含又排除这把扳手，暂停办理并核对两边凭据 |
+| ④ 假设没有身份确认 | 0 | `NO` | 仓库负卡直接排除扳手。柜台记录仍在，但不能再把它归给这笔借用 |
+
+**为什么第二步没有变成 1 行？** 查询只在原文件中找 `loan17 → forTool → wrench`，四次写在文件里的都是 `desk17 → forTool → wrench`。推理机还会用“两个名字指同一笔借用”这条证据。它给出结论后，原文件不会自动多出一行。第四步用来检验依据，真实冲突要回查来源，不能为了让结果通过就删掉凭据。
+
+</details>
+
+<details>
+<summary>可选复现 · 沿用上面的副本、查询和两条命令</summary>
+
+打开[四格实验](#evidence-lab)，按其中的说明准备文件和命令。从 A 的原始副本开始，删掉四行负卡，回到 B。先核对 0 行和 `UNKNOWN`。这里没有单件限制。每做一步都保存并重跑上面的两条命令，查询文件和 Java 命令里的 `loan17` 始终不改。
+
+① 在 `study/evidence.ttl` 末尾另起一行加入柜台记录。
+
+~~~turtle
+lib:desk17 a owl:NamedIndividual ; lib:forTool lib:wrench .
+~~~
+
+② 追加下行，表达已核实的同一笔借用。`owl:sameAs` 表示两个名字指向同一对象，不能用它来标记“可能匹配”。
+
+~~~turtle
+lib:desk17 owl:sameAs lib:loan17 .
+~~~
+
+③ 贴回原来四行负卡。第二条命令这次应以非零状态退出，找到 `INCONSISTENT`。
+
+④ 只删掉第二步的 `owl:sameAs` 这一行，柜台记录和负卡都保留。若任何一步查出 1 行，检查是否误把柜台记录的主语写成了 `lib:loan17`，或留下了 C 的正卡。最后从原文件恢复 A。
+
+</details>
 
 ## 搬走电钻时，旧结论怎么消失？
 
@@ -97,13 +228,32 @@ flowchart LR
 
 第二列的 ✗ 还需要证明。假如 W1 也涉及 S2，“至多一件”就迫使 S1 与 S2 相同，与明确的差异冲突。第三列写 ？。任意一行就足以推翻另一个方向的必然性。列举两个都为否的例子，本身无法证明永远为否。
 
-试着只拿掉“明确不同”。这时两个代号可能指同一件，第二列也变成 ？。这正是[第 8.3 节](08c-cardinality.md)数对象时要补的那条证据。
+这里只用 W1 题目给出的前提，没有给 S1 和 S2 指定互斥的类型。试着只拿掉“明确不同”。这时两个代号可能指同一件，第二列也变成 ？。这正是[第 8.3 节](08c-cardinality.md)数对象时要补的那条证据。
 
 </details>
 
-**带到下一步**　给图上的判断做三种标记。✓ 有证据，✗ 有相反证据，？两边都证明不了。如果任何一种情况都无法满足全部前提，先把冲突的前提找出来。
+## 回到首页，两批库存都没算，理由一样吗？
 
-[Primer §3](https://www.w3.org/TR/owl2-primer/#Modeling_Knowledge:_Basic_Notions) · [延伸阅读 · W3C OWL 2 Direct Semantics](https://www.w3.org/TR/owl2-direct-semantics/)
+订单 `SO-1042/10` 要 F7。东仓 B13 的 9 件和 B14 的 6 件都没计入。销售追问：“能确定 B13 没放行吗？能确定 B14 不适配 F7 吗？”先看三条证据，给两个问题分别写一句答复。
+
+- [库存表](../../../examples/fulfillment/data/wms.csv)里 B13 是 `HOLD`，导入时归为隔离。B14 已检验，商品代码是 M-C。
+- [商品表](../../../examples/fulfillment/data/catalog.csv)给 M-C 的批准规格是 F9。
+- [模型](../../../examples/fulfillment/model.ttl)规定隔离和放行互斥，即同一批次在这份快照里不能同时属于两类。模型允许商品适配多种规格。
+
+<details>
+<summary>对照两句答复，检查是否把备货决定说成了产品结论</summary>
+
+**B13**　在这份快照里能确定它未放行。假设它已放行，就会与隔离事实和互斥规则冲突。
+
+**B14**　只能确认查到了 F9 批准。只适配 F9、同时适配 F9 和 F7，两种情况都符合已知条件。应向产品团队核对 F7 的批准记录，不能告诉销售“已经证明不适配”。
+
+[批次查询](../../../examples/fulfillment/lots.rq)里的 `released=false` 和 `matched=false` 都只表示对应的正面证据没匹配到。要断言 B13 未放行，还得回到隔离记录和互斥规则。两批都缺少计入所需的正面证据，所以仍只计 B11 和 B12 的 **4 + 2 = 6 件**。建议量也不代表已经预留。[第 19 章](19-decision.md)会带你核对这两行。
+
+</details>
+
+**带到下一步**　先检查前提能否同时成立。若有冲突，先找出冲突的前提。通过检查后再标记结论。✓ 能证明，✗ 能证明其否定，？两边都证明不了。
+
+[Primer §3](https://www.w3.org/TR/owl2-primer/#Modeling_Knowledge:_Basic_Notions) · [Primer §4.4](https://www.w3.org/TR/owl2-primer/#Object_Properties) · [OWL 2 Direct Semantics §2.3.6](https://www.w3.org/TR/owl2-direct-semantics/#Assertions) · [SPARQL §5.1](https://www.w3.org/TR/sparql11-query/#BasicGraphPatterns)
 
 ---
 
