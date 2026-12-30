@@ -86,18 +86,32 @@ class Practice(unittest.TestCase):
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_loan_evidence(self):
         source = (self.study / "library.ttl").read_text(encoding="utf-8")
-        negative, positive, limit = blocks("03", "turtle")
+        negative, positive, limit, desk, link = blocks("03", "turtle")
         self.assertEqual(source.count(negative), 1)
         neither = source.replace(negative, "")
         request = self.save("wrench.rq", blocks("03", "sparql")[0])
-        for model, rows, answer in [
-            (source, 0, "NO"),
-            (neither, 0, "UNKNOWN"),
-            (neither + "\n" + positive, 1, "YES"),
-            (source + "\n" + positive, 1, "INCONSISTENT"),
-            (neither + "\n" + limit, 0, "NO"),
+        limited = neither + "\n" + limit
+        different = ";\n    owl:differentFrom lib:drill ."
+        disjoint = ";\n    owl:disjointWith lib:PowerTool ."
+        self.assertEqual(limited.count(different), 1)
+        self.assertEqual(limited.count(disjoint), 1)
+        indirect = limited.replace(different, " .")
+        desk_record = neither + "\n" + desk + "\n"
+        for case, model, rows, answer in [
+            ("negative", source, 0, "NO"),
+            ("neither", neither, 0, "UNKNOWN"),
+            ("positive", neither + "\n" + positive, 1, "YES"),
+            ("both", source + "\n" + positive, 1, "INCONSISTENT"),
+            ("single tool", limited, 0, "NO"),
+            ("disjoint types only", indirect, 0, "NO"),
+            ("explicit difference only", limited.replace(disjoint, " ."), 0, "NO"),
+            ("neither proof of difference", indirect.replace(disjoint, " ."), 0, "UNKNOWN"),
+            ("desk only", desk_record, 0, "UNKNOWN"),
+            ("same loan", desk_record + link, 0, "YES"),
+            ("same loan with negative", desk_record + link + "\n" + negative, 0, "INCONSISTENT"),
+            ("unverified link with negative", desk_record + negative, 0, "NO"),
         ]:
-            with self.subTest(answer=answer):
+            with self.subTest(case=case):
                 path = self.save("evidence.ttl", model)
                 result = self.practice("query", path, request)
                 self.assertEqual(result.splitlines()[-1], f"rows / 行数 = {rows}")
