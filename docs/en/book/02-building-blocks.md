@@ -77,6 +77,42 @@ This smaller example assigns the item directly to `lib:PowerTool`. It links the 
 
 </details>
 
+### How can one code per tool still lead to the wrong tool?
+
+Return to the [sample file](../../../examples/tool-library/data.ttl). The clerk has checked that the drill and the ladder are two different physical items. The last three columns are snapshots. Each sticker change updates just the drill's code.
+
+| Item we keep tracking | Original | First change | Second change |
+| --- | --- | --- | --- |
+| Drill `lib:drill` | T-101 | T-901 | T-102 |
+| Ladder `lib:ladder` | T-102 | T-102 | T-102 |
+
+The desk asks the assistant to send T-102 for repair. Work through one column at a time. Start from each item and count its codes in that column. Now circle every T-102 in the column and trace each row back to its item. **When does the “one code per item” check pass even though the assistant needs to stop and ask for evidence?**
+
+<details>
+<summary>Check the candidates and draft a reply to the desk</summary>
+
+Only the ladder matches at first and after the first change. After the second change, each item has one code, yet the lookup finds both. Try replying, “T-102 matches a drill and a ladder. I haven't opened a ticket. Please check the serial number on the tool or its asset record.” Choosing the first row treats display order as evidence. Merging the records loses a physical item.
+
+Take it one step further. Imagine a year has passed. The ladder has been retired and only the drill has T-102. Can today's single match tell you which tool was repaired a year ago if the ticket lists only T-102? Look up the code assignment when the ticket was opened. If the code was shared then too, look for the serial number recorded at the time or a verified link to the item. Keep any verified ticket links intact when a sticker changes.
+
+</details>
+
+<details>
+<summary>Optional lab · Change one value and see two matches pass validation</summary>
+
+Follow the [setup instructions](../../../README.md#try-the-lab) and run these commands from the repository root. Run the first line only once to make a separate copy. If you get `FileExistsError`, pick a fresh directory name and update the paths below too.
+
+~~~sh
+python -c "from shutil import copytree; copytree('examples/tool-library', 'sticker-lab')"
+python sticker-lab/run.py
+~~~
+
+In `sticker-lab/data.ttl`, replace `"T-101"` with `"T-901"`, keeping the quotes. Save and rerun only the second command. Replace that same value with `"T-102"`, save and rerun. Skip the initial zero rows for now. Each time, compare the two lines under `SPARQL after inference` with the table by item name. Row order can change. On the last run look for `lib:drill T-102`, `lib:ladder T-102` and `SHACL base data conforms: True` together.
+
+Why does it still say `True`? The [validation rules here](../../../examples/tool-library/shapes.ttl) count codes for each tool. They require [at least one and at most one](https://www.w3.org/TR/shacl/#MinCountConstraintComponent) string code. They never count tools for each code. The final `False` on the `missing-code` line comes from a separate test that deliberately omits the sander's code. [Chapter 13](13-query-validation.md) explains why the query returns zero rows before inference and two after it. This lab reads and checks local data only. It sends no repair requests.
+
+</details>
+
 ## Keep identity apart from names and classifications
 
 East Site can rename “Drill A” to “Portable drill” and add a second-language label without minting a new identifier. Two sites can each own something called “Drill A” and need separate identifiers for them. Compare what each record refers to before joining data from different sources.
