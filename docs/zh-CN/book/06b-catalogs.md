@@ -81,7 +81,94 @@ python examples/practice.py query study/catalog.ttl study/catalog.rq
 
 为什么先改路径再改语言？同时改两个条件，零行时就分不清究竟没走到祖先，还是走到了却没有该语言的标签。
 
-核对依据见 [SKOS 词汇标签](https://www.w3.org/TR/skos-reference/#labels)、[语义关系](https://www.w3.org/TR/skos-reference/#semantic-relations)和[跨词表映射](https://www.w3.org/TR/skos-reference/#mapping)。
+## 给 Agent 的验收题，改个名字会多出一把能用的工具吗？
+
+读者问：“**借用库电钻目录里的哪些实物通过了木板钻孔测试？**”维修部也接入了搜索。先用纸笔判断，搜到的结果里，哪些能写进答复？这里直接运行 Agent 可以调用的两条查询，不需要启动模型。
+
+| 实物 | 所属词条 | 中文首选词 | 这件实物的测试记录 |
+| --- | --- | --- | --- |
+| T101 | 借用库 `:drills` | 电钻 | 通过 |
+| T103 | 借用库 `:drills` | 电钻 | 没有记录 |
+| R7 | 维修部 `:driversAndDrills` | 钻拧工具 | 未通过 |
+
+维修部把中文显示名也改成“电钻”。**按中文首选词精确搜“电钻”，改名前后分别有几件？能向读者确认通过测试的又有几件？** 先写下两个名单。假设每件实物至多有一条可信的当前测试记录。
+
+### 在副本里重现同名
+
+如果从首页直接跳到这里，先按[上一节](06-rdf-to-owl.md#desk)装好环境，在仓库根目录运行 `python examples/practice.py init`。用编辑器打开 [examples/fieldwork/catalog.ttl](../../../examples/fieldwork/catalog.ttl)，**另存为** `study/search.ttl`，保留原有前缀和全部事实。在文件末尾另起一行追加以下两句。这里的 `:passedWoodTest` 是本练习定义的测试结果，`true` 和 `false` 是布尔值。不要为 T103 添加测试记录。
+
+~~~turtle
+:T101 :passedWoodTest true .
+:R7 :category :driversAndDrills ; :passedWoodTest false .
+~~~
+
+新建 `study/names.rq`，粘贴下面的查询。先看 `WHERE`。第一行从实物找到词条，第二行要求**同一个** `?concept` 有指定的中文标签。`OPTIONAL` 尝试补上这件实物的测试结果，找不到也保留这一行。`ORDER BY` 按实物标识排序，方便逐行比较。
+
+~~~sparql
+PREFIX : <https://example.org/workshop#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?item ?concept ?passed WHERE {
+  ?item :category ?concept .
+  ?concept skos:prefLabel "电钻"@zh .
+  OPTIONAL { ?item :passedWoodTest ?passed }
+}
+ORDER BY ?item
+~~~
+
+~~~sh
+python examples/practice.py query study/search.ttl study/names.rq
+~~~
+
+先运行一次。然后只在 `study/search.ttl` 的 `:driversAndDrills` 词条中把 `"钻拧工具"@zh` **替换**成 `"电钻"@zh`，保存并重跑。不要追加第二个中文首选词。每个词条在一个语言标签下至多有一个首选词，不同词条可以同名。
+
+<details>
+<summary>核对两次结果，找出哪条边变了</summary>
+
+第一次只有 T101 和 T103。改名后多了 R7。终端显示完整地址，表中只保留 `#` 后面的部分。
+
+| item | concept | passed |
+| --- | --- | --- |
+| R7 | driversAndDrills | `false` |
+| T101 | drills | `true` |
+| T103 | drills | `—` |
+
+R7 仍然指向维修部词条，改变的只有词条的 `skos:prefLabel`。查询没有沿 `skos:closeMatch` 走。两个目录可以一起搜。维修部还接收螺丝刀，仅凭同名就把两个词条合成一个，会丢掉这个范围差异。
+
+R7 有未通过记录。T103 的 `—` 是练习程序表示没有匹配值的符号，尚不能判断它能否通过。即使它和 T101 都是 D18，也不能拿另一把的测试结果来填空。
+
+</details>
+
+### 把读者的两个条件写进查询
+
+保留同名。新建 `study/passed.rq`。第一行条件固定借用库的词条标识，第二行要求**同一件实物**有通过记录。读者没有询问显示名，所以这里用不到标签。
+
+~~~sparql
+PREFIX : <https://example.org/workshop#>
+SELECT ?item WHERE {
+  ?item :category :drills .
+  ?item :passedWoodTest true .
+}
+ORDER BY ?item
+~~~
+
+~~~sh
+python examples/practice.py query study/search.ttl study/passed.rq
+~~~
+
+把维修部的首选词改回原名，再查一次。然后恢复同名。
+
+**再做两次独立检查。** 先把 R7 的 `false` 改为 `true`，分别重跑两条查询。还原 R7 后，在末尾另起一行添加 `:T103 :passedWoodTest true .`，再跑。哪个改动会改变答复？
+
+<details>
+<summary>核对证据，写给读者一句话</summary>
+
+改名前后都只能确认 T101。试想只从同名的搜索结果里挑出 `true` 的行。第一次看似答对了，一旦 R7 也通过测试，就会错把它列进来。第二条查询仍会排除 R7，因为它只挂在维修部词条下。补上 T103 的通过记录后，结果才从一行变成两行。
+
+仅改名时，可以答：“借用库电钻中，T101 有钻孔测试通过记录。T103 暂无记录，需要核实。” 这份数据没有在架或预留信息，不能再承诺现在就能借走。回到上面的图书馆迁移题，试着把“词条、实物、测试结果”换成“主题词、单册、在架记录”。
+
+</details>
+
+核对依据见 [SKOS 词汇标签](https://www.w3.org/TR/skos-reference/#labels)、[语义关系](https://www.w3.org/TR/skos-reference/#semantic-relations)和[跨词表映射](https://www.w3.org/TR/skos-reference/#mapping)。另见 [SPARQL 可选匹配](https://www.w3.org/TR/sparql11-query/#optionals)。
 
 ---
 
