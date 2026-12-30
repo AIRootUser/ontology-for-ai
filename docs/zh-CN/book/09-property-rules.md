@@ -35,15 +35,123 @@ flowchart LR
     j -.->|coversTool| d
 ```
 
-虚线要靠链公理才成立。删掉链，只保留两条实线，完全可以让 `coversTool` 为空。若把第二条实线误写成 `drill → keptAt → eastSite`，就需要逆属性公理先补出 `stores`。
+图里的虚线需要属性链公理。单凭两条实线，完全可以让 `coversTool` 为空。再看[原始文件](../../../examples/owl2/library.ttl)，连第二条实线也要推出来。搜索 `lib:drill a`，你会看到的是 `lib:normallyKeptAt lib:eastSite`。
+
+| 从哪里出发 | 用哪条规则 | 得到哪条边 |
+| --- | --- | --- |
+| 电钻的常设点是东区 | `normallyKeptAt` 是 `keptAt` 的子属性，方向不变 | `drill keptAt eastSite` |
+| 电钻存放在东区 | `keptAt` 和 `stores` 互为逆属性，交换两端 | `eastSite stores drill` |
+| `jo managesSite eastSite` | 管理关系的终点和存放关系的起点都是 `eastSite`，按下面的顺序走 | `jo coversTool drill` |
 
 ~~~turtle
 lib:coversTool owl:propertyChainAxiom ( lib:managesSite lib:stores ) .
 ~~~
 
-如果 Jo 管理东区，东区存放电钻，就能推出 Jo 覆盖这把电钻。把输入列表反过来，连接的起点、终点和中间对象全部变了。此例先用逆属性得到“东区存放电钻”，再把它接到“Jo 管理东区”后面。这个链条里没有写“电钻目前能借”，因此无法推出可借状态。
+只要路径存在，结论就成立。反过来看见 `jo coversTool drill`，单靠这条公理不能还原中间站点。它也没有说明工具现在能借。
 
 功能性、限定基数、自反性中的 `Self` 等构造有不同的使用限制。OWL 2 DL 对用于基数、`Self`、功能性、逆功能性、非对称、非自反及互斥等位置的对象属性要求**简单属性**。常见错误是对传递属性或链条的目标属性写基数。例如不要对 `coversTool` 直接加 `max 1`。如果每位负责人只能登记一件“主责工具”，可以新建一条有独立业务含义的简单关系，对它定义上限；如果限制是对查询汇总的数据质量规则，用查询或校验表达。复杂属性层级还需要满足规范的正则性条件，因此应检查整个模型的 DL profile。
+
+<a name="coverage"></a>
+
+## 同一件工具，为什么会找到两位负责人？
+
+**先在纸上做。** 小周管东区，小梅管西区。电钻常设在东区。西区也报来一条存放记录。系统保留两份记录，但都没有标明生效时间，也没有调拨凭证。Agent 要列出可以联系谁，再决定小梅能不能为这件工具派出维修人员。
+
+先把西区记录读成普通的 `keptAt`，再把它读成常设点 `normallyKeptAt`。两种读法各自能推出谁负责？哪一种会和原数据冲突？
+
+<details>
+<summary>用两条路径核对预测</summary>
+
+东区按上表走完三步。西区已经有 `drill keptAt westSite`，直接从第二步开始，得到 `westSite stores drill`，再接上 `mei managesSite westSite`。两人都在联系名单里。普通存放记录没有唯一性限制，也没有时间信息，无法据此判断工具此刻在哪儿。
+
+若西区也是常设点，功能属性 `normallyKeptAt` 要求两地相同，原文件却已声明两地不同。此时模型不一致。先核对来源和生效时间，不能把后到的记录当成自动覆盖。
+
+</details>
+
+### 用原始数据检验
+
+按[第 7 章](07-core-owl.md#probe)准备 Python 环境、`study/`、JDK 17 和 `study/robot.jar`。把仓库原始的 [library.ttl](../../../examples/owl2/library.ttl) 另存为 `study/coverage.ttl`。以下只编辑这个副本。末尾另起一行追加下段，明确小梅和小周是两个人。`canDispatch` 只声明了“可以派工”这种关系，还没给任何人授权。
+
+~~~turtle
+lib:mei a owl:NamedIndividual ;
+    lib:managesSite lib:westSite ;
+    owl:differentFrom lib:jo .
+lib:canDispatch a owl:ObjectProperty .
+~~~
+
+在仓库根目录逐条运行。先记录小周和小梅的结果，应为 `YES`、`UNKNOWN`。西区已有扳手的存放记录，问题问的是电钻。
+
+~~~sh
+java -cp study/robot.jar examples/Probe.java study/coverage.ttl jo coversTool drill
+java -cp study/robot.jar examples/Probe.java study/coverage.ttl mei coversTool drill
+~~~
+
+追加下行，保存，原样重跑两问。现在应是 `YES`、`YES`。文件里仍找不到手写的 `lib:mei lib:coversTool lib:drill`。
+
+~~~turtle
+lib:drill lib:keptAt lib:westSite .
+~~~
+
+再逐条问四个问题。先猜哪一条能证明为假，哪一条还缺证据。
+
+~~~sh
+java -cp study/robot.jar examples/Probe.java study/coverage.ttl drill keptAt eastSite
+java -cp study/robot.jar examples/Probe.java study/coverage.ttl westSite stores drill
+java -cp study/robot.jar examples/Probe.java study/coverage.ttl drill normallyKeptAt westSite
+java -cp study/robot.jar examples/Probe.java study/coverage.ttl mei canDispatch drill
+~~~
+
+<details>
+<summary>核对两条中间边、常设点和派工权</summary>
+
+前两项都是 `YES`。第三项是 `NO`。常设点已经是东区，西区与东区不同，所以能证明西区不可能也是常设点。普通存放关系不能反推常设关系。
+
+第四项是 `UNKNOWN`。没有公理把负责范围转成派工权，也没有否定派工权的事实。Agent 可以解释两条联系路径。派工前仍要由宿主系统核对当前用户、工具、动作和有效授权。拿不到许可就停下。
+
+</details>
+
+### 用一个改动定位断掉的路径
+
+保留西区的普通存放记录。下面每次只试一处，先跑两条 `coversTool` 命令。**每次都撤销这一次改动，确认恢复到两个 YES，再试下一项。**
+
+1. 把刚追加的西区记录里的 `keptAt` 改成 `normallyKeptAt`。第一条若以 `INCONSISTENT` 异常退出，直接恢复。
+2. 找到 `lib:normallyKeptAt` 的定义，删掉 `rdfs:subPropertyOf lib:keptAt .` 这一行，把上一行末尾的分号换成英文句点。
+3. 在 `lib:keptAt` 定义中同样删掉 `owl:inverseOf lib:stores .`，把上一行末尾的分号换成英文句点。保留 `lib:stores` 自己的声明。
+4. 只把 `owl:propertyChainAxiom` 的列表改成 `( lib:stores lib:managesSite )`。
+
+做第 3 次和第 4 次时，恢复前都要多问一次上面的 `westSite stores drill`。哪次还能走到这一步？
+
+<details>
+<summary>按证据定位问题</summary>
+
+| 单独的改动 | 小周 | 小梅 | 原因 |
+| --- | --- | --- | --- |
+| 两个常设点 | INCONSISTENT | 停止 | 功能性和两地不同无法同时满足 |
+| 去掉子属性公理 | UNKNOWN | YES | 东区缺少第一步，西区原本就有普通存放记录 |
+| 去掉逆属性公理 | UNKNOWN | UNKNOWN | `westSite stores drill` 也是 UNKNOWN，两条路径都缺少从站点出发的边 |
+| 链的顺序颠倒 | UNKNOWN | UNKNOWN | `westSite stores drill` 仍是 YES，链却要求先从人出发走 `stores` |
+
+后两次都不能推出负责人。查一条中间边，就能分清是缺少反向关系，还是链的顺序有误。
+
+</details>
+
+### 换到订单履约，谁来检查权限？
+
+同一订单的两个明细都在 [ERP 样例](../../../examples/fulfillment/data/erp.csv) 里。第 10 行属东仓，第 20 行属西仓。模拟的宿主只授权东仓。只改命令里的行号，预测第二次会得到零库存、待审批草案，还是直接停止。
+
+以下运行独立的[离线 Agent 实验](20-agent.md)，用随书数据，无需语言模型。它不读取 `coverage.ttl`。
+
+~~~sh
+python examples/fulfillment/run.py --line SO-1042/10 --draft --lang zh
+python examples/fulfillment/run.py --line SO-1042/20 --draft --lang zh
+~~~
+
+<details>
+<summary>核对草案和拒绝原因</summary>
+
+第 10 行出现 `read_order → check_stock → draft`，建议 6 件，仍待审批。第 20 行只报 `STOP NOT_IN_SCOPE` 并以非零状态退出。它停在权限检查，没有给出库存结论。订单号相同不能把一行的授权带到另一行。两次都不会向真实系统写入。
+
+</details>
 
 <a name="p-6-3"></a>
 
@@ -89,7 +197,7 @@ java -cp study/robot.jar examples/Probe.java study/library.ttl jo coversTool dri
 
 再做一次独立检查。原文还有 `eastSite adjacentTo westSite`，并声明相邻关系不可自反。即使删除东西站的 `differentFrom`，合并两站仍会推出自己与自己相邻。给电钻加第二个常设地点的冲突依旧存在。要单独研究功能性，必须同时隔离这条相邻事实，留意前一行的分号。
 
-[Primer §6.1](https://www.w3.org/TR/owl2-primer/#Property_Characteristics) · [Primer §6.2](https://www.w3.org/TR/owl2-primer/#Property_Chains) · [Primer §6.3](https://www.w3.org/TR/owl2-primer/#Keys) · [OWL 2 Direct Semantics](https://www.w3.org/TR/owl2-direct-semantics/)
+[Primer §6.1](https://www.w3.org/TR/owl2-primer/#Property_Characteristics) · [Primer §6.2](https://www.w3.org/TR/owl2-primer/#Property_Chains) · [Primer §6.3](https://www.w3.org/TR/owl2-primer/#Keys) · [OWL 2 直接语义，表 6](https://www.w3.org/TR/owl2-direct-semantics/#Object_Property_Expression_Axioms)
 
 ---
 
