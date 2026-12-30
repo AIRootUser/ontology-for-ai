@@ -25,11 +25,13 @@ The desk has three rules. Every power tool is a tool. After inference the catalo
 | B | Yes | 1, the ladder alone | Missing code | Insufficient evidence |
 | C | Yes | 2, the drill's code looks blank | Pass | Insufficient evidence |
 
-**The screen shows C.** Count the arrows. In B there are none for the drill's code. The query needs a code, so the whole drill row disappears. In C there is one arrow and its destination is a string. Both the query and the check succeed. Hiding C's blank row would make the screen look like B while leaving the bad value in the import.
+**Of these three exports, only C matches the screen.** Count the arrows. In B there are none for the drill's code. The query needs a code, so the whole drill row disappears. In C there is one arrow and its destination is a string. Both the query and the check succeed. Hiding C's blank row would make the screen look like B while leaving the bad value in the import.
 
 If you predicted zero rows for B, look for the unchanged ladder. If you expected C to fail, try writing “a code must contain at least one non-whitespace character” into the submission rules. That's an extra requirement.
 
 </details>
+
+Three spaces can also look blank on screen. Could you tell from that row alone whether the export contained an empty string? [Try both inputs](#blank-codes).
 
 ## Trace one record through the system
 
@@ -62,17 +64,35 @@ For a thought experiment, add “every tool has at least one code” to the onto
 
 SHACL's `minCount 1` counts values in the graph being checked. B has zero and fails. C has one empty string and meets the count. To reject C we need a constraint on the contents.
 
+<a name="blank-codes"></a>
+
 <details>
 <summary>Optional lab · Change one input, then change one acceptance rule</summary>
 
 1. Use the [setup instructions](../../../README.md#try-the-lab) to prepare Python. If you already have a `study/west` folder, rename it to keep your work. Run `python examples/practice.py init` from the repository root. Only edit the fresh files under `study/west/`.
 2. **A**　Run `python study/west/run.py --check`. Look for `All lab checks passed.` Record `SPARQL after inference` and `SHACL base data conforms`. Expect 2 rows and `True`. Before inference the query returns zero rows because the inverse link and required type are missing. The final `base + missing-code record` check adds a sander with a deliberately missing code. That result stays `False`. Identify violations by item name, since their order can vary.
 3. **B**　In the `lib:drill` section of `data.ttl`, delete the entire `lib:assetCode "T-101" .` line. Change the semicolon at the end of the preceding line to a period, giving `lib:keptAt lib:eastSite .` Save. After each edit run `python study/west/run.py`. Leave off `--check` because it compares against the original answers. Expect 1 row and `False`. The report names `lib:drill` and its missing `lib:assetCode`.
-4. **C**　Undo both edits from B, including the punctuation. Replace only `"T-101"` with `""`. Save and rerun. Expect 2 rows and `True`. Find the line containing just `lib:drill`.
-5. **Change the acceptance rule.** Keep C. In `shapes.ttl`, insert `sh:pattern "\\S" ;` on its own line immediately above `sh:datatype xsd:string`. Type two backslashes in the file. The regular expression receives `\S` and needs to find at least one non-whitespace character. Save and rerun. The query still has 2 rows. Base validation changes to `False` with `PatternConstraintComponent`.
-6. **Challenge the rule.** Replace `""` with three ordinary spaces between quotes. Expect another failure. Then copy the ladder's `"T-102"` onto the drill. Both now have the same code, yet validation passes. This check examines one item at a time. It cannot establish whether the code is genuine or unique across the library. Restore `"T-101"`, remove your added rule and rerun the original command with `--check`.
+4. **C**　Undo both edits from B, including the punctuation. Replace only `"T-101"` with `""`. Save and rerun. Expect 2 rows and `True`. Find `lib:drill [blank, length=0]`. The script adds the bracketed hint for display. The file still contains an empty string.
+5. **Make a second export that looks the same on screen.** Press the space bar three times between the quotes. Predict the result, then save and rerun. You still get 2 rows and `True`, but now you see `[blank, length=3]`. The script counts characters in the original value. A minimum length of one would reject C and let all three spaces through.
+6. **Change only the acceptance rule.** Keep the three spaces. In `shapes.ttl`, insert the following line immediately above `sh:datatype xsd:string`.
 
-A minimum length of one would let three spaces through. If parsing fails, check the semicolon, period and backslashes before drawing conclusions about validation. [Chapter 12](12-capstone.md) walks through the inputs used by the script.
+~~~turtle
+sh:pattern "\\S" ;
+~~~
+
+Type two backslashes in the file. The regular expression receives `\S` and requires at least one non-whitespace character. Save and rerun. The catalog still has 2 rows. Base validation changes to `False` and the report names `lib:drill` and `PatternConstraintComponent`. Keep the new rule and try `""`, `"T-102"` and `"T-101"` on the drill in turn. Save and rerun each time. Compare your results with the table. Which change removes the entire drill row?
+
+| Drill code | Drill in the catalog after inference | Original rule | With `pattern` |
+| --- | --- | --- | --- |
+| Statement omitted | No drill row, only the ladder | Missing value | Missing value |
+| Empty string | `[blank, length=0]` | Pass | Pattern violation |
+| Three ordinary spaces | `[blank, length=3]` | Pass | Pattern violation |
+| T-102, same as the ladder | `lib:drill T-102` | Pass | Pass |
+| T-101 restored | `lib:drill T-101` | Pass | Pass |
+
+**A borrower asks for T-102. Can the assistant pick the first row?** Circle `lib:drill` and `lib:ladder` in the run with duplicate codes. Each item has one acceptable string, yet the code identifies two candidates. The assistant should explain the ambiguity and ask the desk to check the physical item against the register. Even after resolving the identity, it can confirm a loan only when the lending service has rechecked live records and returned a success receipt.
+
+Leave `"T-101"` in place, remove the added rule and rerun `python study/west/run.py --check`. If parsing fails, check the semicolon, period and backslashes before drawing conclusions about validation. [Chapter 12](12-capstone.md) walks through the inputs used by the script.
 
 </details>
 
