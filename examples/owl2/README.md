@@ -16,7 +16,7 @@
 | `loan17` 和 `loan18` | 前者归为 ShortLoan，后者现有的 25 小时值不足以归类 |
 | 将电钻的常设存放点同时指向已知不同的两站 | 本体不一致 |
 
-若要用命令行复查，准备 JDK 17 和下方指定的 ROBOT jar。从仓库根目录运行共享命令。程序会检查 OWL 2 DL 结构和 16 项语义结果，包含正例、未知情况与故意制造的矛盾。程序不修改原始本体。
+按[第七章](../../docs/zh-CN/book/07-core-owl.md#probe)准备 JDK 17 和 `study/robot.jar`，从仓库根目录运行下方命令。程序检查 OWL 2 DL 结构和 21 项语义结果，不修改原始本体。找出六行 `drill a Tool`，对比只保留子类、定义域或值域路径与三条路径都断开的结果。
 
 ## English
 
@@ -32,7 +32,7 @@ Open [library.ttl](library.ttl) on its own in Protégé and choose HermiT. This 
 | `loan17` and `loan18` | Loan 17 is a ShortLoan. Its 25-hour counterpart lacks enough evidence for that classification |
 | Add two known distinct normal sites for the same drill | The ontology becomes inconsistent |
 
-For command-line verification, use JDK 17 and the specified ROBOT jar. Run the shared commands from the repository root. The verifier checks OWL 2 DL conformance and 16 semantic outcomes, including positive results, unknowns, and a deliberately introduced contradiction. It leaves the source ontology untouched.
+Prepare JDK 17 and `study/robot.jar` as in [Chapter 7](../../docs/en/book/07-core-owl.md#probe). Run the shared commands from the repository root. The verifier checks OWL 2 DL conformance and 21 semantic outcomes without changing the file. Find the six `drill a Tool` lines. Compare each of the subclass, domain and range routes in isolation with the case where all three are cut.
 
 ## Commands · 命令
 
@@ -40,8 +40,8 @@ For command-line verification, use JDK 17 and the specified ROBOT jar. Run the s
 
 ~~~sh
 java -version
-java -jar /path/to/robot.jar validate-profile --profile DL --input examples/owl2/library.ttl
-java -cp /path/to/robot.jar examples/owl2/CheckLibrary.java examples/owl2/library.ttl
+java -jar study/robot.jar validate-profile --profile DL --input examples/owl2/library.ttl
+java -cp study/robot.jar examples/owl2/CheckLibrary.java examples/owl2/library.ttl
 ~~~
 
 The final `PASS` line checks the contradictory-site mutation. 最后一条 `PASS` 对应“两个不同的常设存放点”的反例。
@@ -53,7 +53,7 @@ The final `PASS` line checks the contradictory-site mutation. 最后一条 `PASS
 Download [restrictions.html](restrictions.html) with **Download raw file**, open it locally and switch languages in the top corner. Change one condition, predict the result and check it. The exercise works offline using precomputed answers verified by the command below.
 
 ~~~sh
-java -cp /path/to/robot.jar examples/owl2/CheckRestrictions.java examples/owl2
+java -cp study/robot.jar examples/owl2/CheckRestrictions.java examples/owl2
 ~~~
 
 [第 8.2 节](../../docs/zh-CN/book/08b-restrictions.md) · [Lesson 8.2](../../docs/en/book/08b-restrictions.md)
