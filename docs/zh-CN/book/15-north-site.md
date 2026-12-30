@@ -2,6 +2,8 @@
 
 [English](../../en/book/15-north-site.md) · [学习路线](../../../README.zh-CN.md) · [术语表](reference.md) · [按主题查阅](coverage.md)
 
+**只想试试换个行业建模？** 直接做[选课练习](#course-registration)。先用纸笔预测，验证时按[首页](../../../README.zh-CN.md#跑一次实验)准备 Python 环境即可，无需 Java 或 Protégé。
+
 <a name="p-13"></a>
 
 这是一次从已知事实出发的独立建模。请交付 `north.ttl`、查询、校验形状和一张实际结果表。先读五个能力问题，试着只写输入，完成后再展开参考答案。
@@ -167,16 +169,116 @@ python examples/practice.py north
 
 验收器按本题给定的名字、列名和原始事实核对。若要接入第三家分站，先替换问题里的负责人、站点、物品和发行方，重画新的预期表，尤其确认跨站重号是否允许。只有这些决定做完，才值得把同一套方法搬到[下一阶段的企业数据](16-business.md)。
 
-**选做，检查练习环境。** 若想判断是自己的作业还是环境有问题，可在仓库根目录运行 `python examples/test_practice.py`。[七项回归测试](../../../examples/test_practice.py)会在临时目录用书中的代码块重建样例，覆盖第一张图、维修单改派、西区可选列、并列周报、规则扩展、推理探针及北区验收。没有 `study/robot.jar` 时两项 Java 相关测试会标记为跳过。看到 `skipped` 就不能当作全套通过。
+**选做，检查练习环境。** 若想判断是自己的作业还是环境有问题，可在仓库根目录运行 `python examples/test_practice.py`。[八项回归测试](../../../examples/test_practice.py)会在临时目录用书中的代码块重建样例，覆盖第一张图、维修单改派、西区可选列、并列周报、规则扩展、推理探针、北区验收及选课迁移题。没有 `study/robot.jar` 时两项 Java 相关测试会标记为跳过。看到 `skipped` 就不能当作全套通过。
 
-## 迁移题　换一个领域还会做吗？
+<a name="course-registration"></a>
 
-换成课程管理。在纸上建模“选课”这件事。区分课程、一次开课和一条报名记录。为“报名的人是谁”“课程一定有一个已登记教师吗”“某学生是否未报名”分别写出需要的事实和机制。画出一个会使错误模型暴露的例子，比如同一门课在两个学期由不同教师开设。先把能力问题和预期答案写下来，再决定哪些条件应写 OWL、哪些交给 SHACL 或业务查询。
+## 迁移题　同一门课同一学期，谁教 Mia？
+
+教务助手要按报名单 R7 给 Mia 指出任课教师。教务处有以下三条开课记录，开课号在本系统中唯一。R7 是你能看到的唯一一条报名记录，写着 Mia 选了 SP1。你拿到的是名单节选。
+
+| 开课号 | 课程 | 学期 | 教师 |
+| --- | --- | --- | --- |
+| SP1 | AI101 | 2026 春 | Lin |
+| SP2 | AI101 | 2026 春 | Kim |
+| FA1 | AI101 | 2026 秋 | Rao |
+
+**先交一版自己的设计。** 只用上面的事实画图，写一条查询和一项提交检查。先预测下面三个结果，再展开答案。
+
+1. 查 R7 应该返回哪一行？如果只把报名改到 SP2，哪一列必须跟着变？
+2. 学校要求每个开课记录至少有一位教师的标识。如果原始 SP1 漏填教师，能否保留 Mia 的报名并指出缺失？
+3. 名单里没看到 Bo，助手能否断言 Bo 没报名？
 
 <details>
-<summary>迁移题与交付自查</summary>
+<summary>卡住时只看这个提示</summary>
 
-同一门课有春秋两次开课，教师分别是甲、乙。每条报名关联学生和某次开课。查教师时先定位开课，否则会把两个学期的教师混起来。提交时的必填教师交给 SHACL，认定未报名需要核实相应学期的完整名单或明确的否定证据。
+先遮住 SP2。用课程和学期一起找老师，答案看起来对吗？再放回 SP2。找一个能区分这两行、也能从 R7 找到的标识。
+
+</details>
+
+<details>
+<summary>跑一个最小模型，亲自让错误关联暴露出来</summary>
+
+课程 AI101 可以开多次，班级 SP1 可以接收多条报名。把教师连到某次开课，把学生和那次开课连到同一条报名。这样转班只需改 R7 的一个指向。
+
+沿用已装好依赖的 Python 环境，在仓库根目录操作。若还没有 `study/`，运行 `python examples/practice.py init`。本题只需 Python 路线。以下三个文件与北区项目分开，已有同名作业时先保留副本。
+
+**事实**保存为 `study/campus.ttl`。S 代表春季，F 代表秋季。
+
+~~~turtle
+@prefix : <https://example.org/campus#> .
+
+:SP1 a :Offering ; :course :AI101 ; :term "2026-S" ; :teacher :Lin .
+:SP2 a :Offering ; :course :AI101 ; :term "2026-S" ; :teacher :Kim .
+:FA1 a :Offering ; :course :AI101 ; :term "2026-F" ; :teacher :Rao .
+:R7 a :Registration ; :student :Mia ; :offering :SP1 .
+~~~
+
+**查询**保存为 `study/teacher.rq`。第一行图模式把 `?section` 绑定到 SP1，后面继续用同一个变量。教师字段即使缺失，`OPTIONAL` 也保留已查到的报名和班级。
+
+~~~sparql
+PREFIX : <https://example.org/campus#>
+SELECT ?student ?section ?teacher WHERE {
+    :R7 :student ?student ; :offering ?section .
+    ?section :course ?course ; :term ?term .
+    OPTIONAL { ?section :teacher ?teacher }
+}
+~~~
+
+**提交要求**保存为 `study/staffing.ttl`。学校要求的是记录里有教师标识，用 SHACL 检查具体的边和值。即使 OWL 公理要求每个班都存在教师，也不保证提交文件给出了那位教师的 IRI。
+
+~~~turtle
+@prefix : <https://example.org/campus#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+
+:Staffing a sh:NodeShape ;
+    sh:targetClass :Offering ;
+    sh:property [ sh:path :teacher ; sh:minCount 1 ; sh:nodeKind sh:IRI ] .
+~~~
+
+~~~sh
+python examples/practice.py query study/campus.ttl study/teacher.rq
+pyshacl -s study/staffing.ttl study/campus.ttl
+~~~
+
+第一次应得到一行。程序显示完整 IRI，读每个 `#` 后的名字就是 `Mia | SP1 | Lin`。校验报告应有 `Conforms: True`。每次只改一处，重跑这两行后恢复原文件。
+
+| 实验 | 应该看到什么 | 解释 |
+| --- | --- | --- |
+| 只把 R7 末尾的 `:SP1` 改成 `:SP2` | 一行 `Mia \| SP2 \| Kim`，校验通过 | 转班没有改变课程和学期。若仍返回 Lin，检查是否把教师写死在课程上。 |
+| 只删 SP1 行的 `; :teacher :Lin`，保留句点 | 一行 `Mia \| SP1 \| —`，校验报 SP1 的 `MinCountConstraintComponent` | 报名仍有依据，教师字段缺失。不能断言无人授课。 |
+
+**再试一个会通过校验的错误。** 恢复数据，把查询中的整个 `OPTIONAL` 行替换为 `OPTIONAL { ?other :course ?course ; :term ?term ; :teacher ?teacher }`。输出里 SP1 会同时配到 Lin 和 Kim，校验仍通过。新变量 `?other` 可以匹配同课程同学期的任一班。两行教师不同，`DISTINCT` 也救不了这个关联。恢复原查询后应只剩 Lin。
+
+Bo 的报名情况仍未知。增加一条 Bo 的报名也符合你已经看到的记录。要回答“没有报名”，还需要明确核对范围和时点，并拿到覆盖该范围的完整名单或明确的否定证据。
+
+</details>
+
+**再做一次预测。** 保留三条开课记录和原查询，只把 R7 末尾的 `:SP1` 改成 `:SP3`。重新运行查询和校验。零行能说明 Mia 没有报名吗？
+
+<details>
+<summary>追踪一条还在文件里、却从答案中消失的报名</summary>
+
+先看 `campus.ttl` 最后一行。R7 仍然把 Mia 连到 SP3。查询第一行图模式能找到它，第二行却要求 SP3 同时有课程和学期。节选里没有 SP3 的开课记录，匹配在到达可选的教师字段之前就中断了。
+
+这时会同时看到 `行数 = 0` 和 `Conforms: True`。原形状从标为 `:Offering` 的三个班出发，它们都有教师。要发现报名指向了缺失的班级，还得从报名出发检查一次。
+
+把下面几行追加到 `study/staffing.ttl`，保留原文件和前缀。这里约定每条报名都应指向本次提交中标为开课记录的节点。
+
+~~~turtle
+:RegistrationCheck a sh:NodeShape ;
+    sh:targetClass :Registration ;
+    sh:property [ sh:path :offering ; sh:minCount 1 ; sh:class :Offering ] .
+~~~
+
+再运行 `pyshacl -s study/staffing.ttl study/campus.ttl`。报告应有 `ClassConstraintComponent`，焦点是 R7，路径是 `:offering`，值是 SP3。把 R7 改回 SP1，再跑原来的两条命令，应只查到 Lin 且校验通过。
+
+给教务员的答复应是“能查到 Mia 的报名，但这份导出缺少 SP3 的开课记录，请核对开课号或补齐数据”。这项检查只确认目标的类型。若还要保证课程与学期齐全，需分别为这两个属性增加必填检查。
+
+</details>
+
+<details>
+<summary>交付自查</summary>
 
 - **完成**　北区查询一行，分类查询两行，保留原始输入和两份输出。
 - **能解释**　分别重现两地点冲突与缺编号违规，解释为何前者由推理机发现，后者由形状发现。
