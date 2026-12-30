@@ -473,6 +473,53 @@ class Practice(unittest.TestCase):
                     self.assertIn("Value Node: " + facts.splitlines()[2].split()[2], report)
 
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
+    def test_coverage_paths(self):
+        _, managers, west, _ = blocks("09", "turtle")
+        pair, evidence, _, _ = blocks("09", "sh")
+        jo, mei = pair.splitlines()
+        east_edge, west_edge, normal, dispatch = evidence.splitlines()
+        source = (self.study / "library.ttl").read_text(encoding="utf-8")
+        east = source + "\n" + managers
+        both = east + "\n" + west
+        prefix = "java -cp study/robot.jar examples/Probe.java study/coverage.ttl "
+
+        def check(case, model, expected):
+            path = self.save("coverage.ttl", model)
+            for command, answer in expected:
+                with self.subTest(case=case, command=command):
+                    self.assertTrue(command.startswith(prefix))
+                    result = self.run_case("java", "-cp", JAR, HERE / "Probe.java", path,
+                                           *command.removeprefix(prefix).split(),
+                                           success=answer != "INCONSISTENT")
+                    self.assertIn(answer + " /", result)
+
+        check("east only", east, [(jo, "YES"), (mei, "UNKNOWN")])
+        check("west added", both, [(jo, "YES"), (mei, "YES"), (east_edge, "YES"),
+                                   (west_edge, "YES"), (normal, "NO"), (dispatch, "UNKNOWN")])
+        check("two normal sites", east + "\n" + west.replace("keptAt", "normallyKeptAt"),
+              [(jo, "INCONSISTENT")])
+        check("no subproperty", both.replace(";\n    rdfs:subPropertyOf lib:keptAt .", " ."),
+              [(jo, "UNKNOWN"), (mei, "YES")])
+        check("no inverse", both.replace(";\n    owl:inverseOf lib:stores .", " ."),
+              [(jo, "UNKNOWN"), (mei, "UNKNOWN"), (west_edge, "UNKNOWN")])
+        check("wrong order", both.replace("lib:managesSite lib:stores", "lib:stores lib:managesSite"),
+              [(jo, "UNKNOWN"), (mei, "UNKNOWN"), (west_edge, "YES")])
+
+    def test_coverage_scope(self):
+        commands = blocks("09", "sh")[2].splitlines()
+        for command, line in zip(commands, ("SO-1042/10", "SO-1042/20"), strict=True):
+            args = ["--line", line, "--draft", "--lang", "en"]
+            self.assertEqual(command.split(), ["python", "examples/fulfillment/run.py", *args])
+            allowed = line == "SO-1042/10"
+            result = self.run_case(sys.executable, HERE / "fulfillment/run.py", *args, success=allowed)
+            if allowed:
+                self.assertIn("read_order → check_stock → draft", result)
+                self.assertIn("proposed 6", result)
+                self.assertIn("Draft for approval", result)
+            else:
+                self.assertEqual(result.strip(), "STOP NOT_IN_SCOPE")
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_north(self):
         shutil.copyfile(JAR, self.study / "robot.jar")
         model = (self.study / "north.ttl").read_text(encoding="utf-8") + blocks("15", "turtle")[0]
