@@ -104,6 +104,8 @@ python examples/fulfillment/run.py --model stage4/model.ttl --data stage4/other-
 
 A service desk needs a technician with high-voltage qualifications in zone A from 14:00 to 16:00. Alex is qualified but booked at 15:00. Blair is free throughout, but the certificate expires at 15:30. Casey is free and qualified throughout but serves only zone B. Identify entities, keys, source systems, possible inferences, calculations and the final action. Can anyone be dispatched automatically?
 
+Write down your decision for each person, then [run the technician dispatch lab](../../../examples/fulfillment/dispatch.md#english). Change one staff ID to see how a busy person can look free even when every booking is present. Use the supplied fixture without completing the supplier exercise.
+
 <details>
 <summary>A design that survives a change of industry</summary>
 
