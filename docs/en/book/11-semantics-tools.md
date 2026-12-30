@@ -4,6 +4,8 @@
 
 An RDF parser accepts your Turtle file. There are two more questions to ask. Which structural restrictions does the ontology satisfy? Which reasoning tasks can your chosen tool carry out? The filename suffix alone cannot answer those questions.
 
+**Start with a decision.** Two models find the same orders for review. Why can only one explain the reason? Try the [queue exercise](#review-queue) on paper first, then come back to choose the tools.
+
 <a name="p-9"></a>
 
 ## Direct Semantics and RDF-Based Semantics
@@ -84,7 +86,7 @@ Check the query dataset for inferred facts, the vocabulary's full IRIs, and the 
 
 ## Separate three kinds of missing answers with one file
 
-Save the query as `study/stored.rq`. Give the same input to three tools. Restore the [Chapter 7 copy](07-core-owl.md#probe) first if needed.
+Follow [Chapter 7](07-core-owl.md#probe) to prepare Python, JDK 17 and `study/robot.jar`. If you edited `study/library.ttl`, back it up and copy the original from `examples/owl2/library.ttl` to that location. `init` preserves existing files. Save this query as `study/stored.rq`.
 
 ~~~sparql
 PREFIX lib: <https://example.org/ontology-course/library#>
@@ -105,6 +107,95 @@ java -cp study/robot.jar examples/Probe.java study/library.ttl unlocatedTool a S
 - The two probes give YES and UNKNOWN. If your question asks for proof that a tool has no site, treating a missing result as proof would misclassify the second item. Write down what evidence you need before picking the tool.
 
 If the profile passes and the rule query is empty, compare namespaces character by character and check whether facts and definitions are in the same graph. For profile failures, locate the offending axiom before interpreting any inferences.
+
+<a name="review-queue"></a>
+
+## Same queue, same explanation from the agent?
+
+Operations gives you two rules. An address conflict sends an order to manual review. A payment hold also sends it to review. Order A has an address conflict. Order B is already in the queue, and the payment system explicitly confirms there is no hold on B.
+
+**Predict on paper.** Which orders belong in the queue? Can an agent record “address conflict” for B? Now add one sentence. “Every order in review meets at least one of these two conditions.” Which answer changes?
+
+<details>
+<summary>Test your reasoning with a counterexample</summary>
+
+Both A and B belong in the queue either way. At first B could be in review solely for exceeding a credit limit. That explanation satisfies both original rules, so an address conflict is uncertain. The extra sentence rules out that explanation. B must meet at least one condition, and the payment system ruled out a hold. An address conflict follows.
+
+Ask operations whether those two conditions cover every order in review. A guessed explanation could send a credit case to the address team.
+
+</details>
+
+### Why the library query can be misleading
+
+The query above returned three rows after `--rl` applied rules to the graph. Can we now certify `library.ttl` as OWL 2 RL? Run this check separately from the repository root. **Expect a nonzero exit code here.**
+
+~~~sh
+java -jar study/robot.jar validate-profile --profile RL --input study/library.ttl
+~~~
+
+Find `OWL 2 RL` and `NOT in profile` in the report. Among the violations, look for `ObjectUnionOf` and `BorrowableToolKind`. Match them to `owl:unionOf` and `owl:equivalentClass` in [library.ttl](../../../examples/owl2/library.ttl). The definition makes a class **exactly equal** to the union of two others. Isolate that pattern with two orders to see which part matters. Leave the original file alone. It has other violations too.
+
+### Change the direction of one axiom
+
+Save this standalone model as `study/review.ttl`. It uses the `lib:` namespace expected by the probe. The orders are synthetic snapshots taken at the same time. `NoPaymentHold` is disjoint with `PaymentHold`. The last type on B gives explicit evidence against a hold.
+
+~~~turtle
+@prefix lib: <https://example.org/ontology-course/library#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+lib:AddressConflict a owl:Class .
+lib:PaymentHold a owl:Class .
+lib:NoPaymentHold a owl:Class ; owl:disjointWith lib:PaymentHold .
+lib:ManualReview a owl:Class .
+
+[ a owl:Class ; owl:unionOf ( lib:AddressConflict lib:PaymentHold ) ]
+    rdfs:subClassOf lib:ManualReview .
+
+lib:orderA a owl:NamedIndividual, lib:AddressConflict .
+lib:orderB a owl:NamedIndividual, lib:ManualReview, lib:NoPaymentHold .
+~~~
+
+The brackets describe the union “address conflict or payment hold.” An order can satisfy both conditions. On the left of `rdfs:subClassOf`, either condition is enough for review. Save the queue query as `study/review.rq`.
+
+~~~sparql
+PREFIX lib: <https://example.org/ontology-course/library#>
+SELECT ?order WHERE { ?order a lib:ManualReview }
+ORDER BY ?order
+~~~
+
+Run these five commands one at a time. The first two read the original graph and the graph expanded by rules. The third asks HermiT about B's specific reason. The last two check the model's structure against DL and RL respectively.
+
+~~~sh
+python examples/practice.py query study/review.ttl study/review.rq
+python examples/practice.py query study/review.ttl study/review.rq --rl
+java -cp study/robot.jar examples/Probe.java study/review.ttl orderB a AddressConflict
+java -jar study/robot.jar validate-profile --profile DL --input study/review.ttl
+java -jar study/robot.jar validate-profile --profile RL --input study/review.ttl
+~~~
+
+1. **Run as written.** Only B is explicitly in the queue. A appears too after rule expansion. The probe returns `UNKNOWN` and both structural checks pass.
+2. **Change one word.** In `review.ttl` replace only `rdfs:subClassOf` with `owl:equivalentClass`. Leave the union and both orders in place. Now membership in the queue also implies at least one of the two conditions. Rerun all five commands. Expect a violation on the last one.
+3. **Withdraw one piece of evidence.** Keep the equivalence. Delete only `, lib:NoPaymentHold` from B's line, keeping the period and the class declaration above. Rerun. Does a missing hold assertion carry the same weight as explicitly ruling out a hold?
+
+<details>
+<summary>Compare the three runs and interpret the last command</summary>
+
+| Model | Original queue | `--rl` queue | Does HermiT entail an address conflict for B? | DL check | RL check |
+| --- | --- | --- | --- | --- | --- |
+| Two sufficient conditions | B | A, B | `UNKNOWN` | Pass | Pass |
+| All cases covered, hold ruled out | B | A, B | `YES` | Pass | Fail |
+| All cases covered, hold status unknown | B | A, B | `UNKNOWN` | Pass | Fail |
+
+In the third run, B could be in review solely because of a payment hold. `UNKNOWN` means we can neither confirm nor rule out an address conflict. The form of the axiom stayed the same across the last two runs, so the structural checks agree.
+
+In the last two runs, ROBOT 1.9.11 reports `NOT in profile` and exits with code 1. Find `ObjectUnionOf` inside `EquivalentClasses`. RL permits this union on the left of a subclass axiom but excludes it as a direct operand of an equivalent classes axiom. See the W3C rules for [class expressions](https://www.w3.org/TR/owl2-profiles/#Class_Expressions_3) and [axioms](https://www.w3.org/TR/owl2-profiles/#Axioms_3). If you see `Unable to access jarfile`, check the path. No profile check has run yet.
+
+</details>
+
+**Ask for evidence about the reason.** Restore the second model. In `review.rq` alone, replace `lib:ManualReview` with `lib:AddressConflict`. Rerun the `--rl` query and the probe. The course rule engine lists only A. HermiT still gives `YES` for B. The conclusion requires combining the disjunction with evidence excluding one option. The rules here miss that step. The missing row cannot disprove the conflict. Restore the first model and query when done.
+
+**Decide what the agent may say.** If operations guarantees only that both conditions trigger review, keep the one-way rule and leave B's reason open. Test reasons separately even if the queue looks right. If operations confirms full coverage and needs an explanation for B, preserve the reverse implication and use a reasoning process that can prove it. Dropping that direction to pass RL changes the business answer. Inferring a reason gives the agent no authority to edit an order or release a hold.
 
 [Primer §9](https://www.w3.org/TR/owl2-primer/#OWL_2_DL_and_OWL_2_Full) · [Primer §10.1](https://www.w3.org/TR/owl2-primer/#OWL_2_EL) · [Primer §10.2](https://www.w3.org/TR/owl2-primer/#OWL_2_QL) · [Primer §10.3](https://www.w3.org/TR/owl2-primer/#OWL_2_RL) · [Primer §11](https://www.w3.org/TR/owl2-primer/#OWL_Tools) · [OWL 2 Profiles](https://www.w3.org/TR/owl2-profiles/) · [RDF-Based Semantics](https://www.w3.org/TR/owl2-rdf-based-semantics/) · [ROBOT profile validation](https://robot.obolibrary.org/validate-profile.html)
 
