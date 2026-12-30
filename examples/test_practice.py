@@ -247,6 +247,49 @@ class Practice(unittest.TestCase):
         self.assertIn("行数 = 3", self.practice(*args, "--rl"))
         self.assertIn("行数 = 0", self.practice(*args))
 
+    def review_models(self):
+        source, = blocks("11", "turtle")
+        self.assertEqual(source.count("rdfs:subClassOf"), 1)
+        equivalent = source.replace("rdfs:subClassOf", "owl:equivalentClass")
+        self.assertEqual(equivalent.count(", lib:NoPaymentHold"), 1)
+        yield "triggers", source, True, "UNKNOWN"
+        yield "exhaustive", equivalent, False, "YES"
+        yield "hold unknown", equivalent.replace(", lib:NoPaymentHold", ""), False, "UNKNOWN"
+
+    def test_review_queue(self):
+        queue = blocks("11", "sparql")[1]
+        request = self.save("review.rq", queue)
+        reason = self.save("reason.rq", queue.replace("lib:ManualReview", "lib:AddressConflict"))
+        prefix = "https://example.org/ontology-course/library#order"
+        for case, model, _, _ in self.review_models():
+            with self.subTest(case=case):
+                path = self.save("review.ttl", model)
+                for query, flags, orders in [(request, [], "B"), (request, ["--rl"], "AB"),
+                                             (reason, ["--rl"], "A")]:
+                    output = self.practice("query", path, query, *flags)
+                    self.assertEqual(output.splitlines()[1:-1], [prefix + order for order in orders])
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run profile checks and HermiT")
+    def test_review_profiles(self):
+        def profile(path, name, allowed):
+            report = self.run_case("java", "-jar", JAR, "validate-profile", "--profile", name,
+                                   "--input", path, success=allowed)
+            self.assertIn(f"OWL 2 {name} Profile Report", report)
+            if not allowed:
+                self.assertIn("NOT in profile", report)
+                self.assertIn("ObjectUnionOf", report)
+                self.assertIn("EquivalentClasses", report)
+
+        profile(self.study / "library.ttl", "RL", False)
+        for case, model, allowed, expected in self.review_models():
+            with self.subTest(case=case):
+                path = self.save("review.ttl", model)
+                profile(path, "DL", True)
+                profile(path, "RL", allowed)
+                answer = self.run_case("java", "-cp", JAR, HERE / "Probe.java", path,
+                                       "orderB", "a", "AddressConflict")
+                self.assertIn(expected + " /", answer)
+
     def test_course_registration(self):
         _, facts, shape, registration = blocks("15", "turtle")
         query = blocks("15", "sparql")[-1]
