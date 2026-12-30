@@ -366,6 +366,36 @@ class Practice(unittest.TestCase):
             self.assertIn(diagnostic, output)
 
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
+    def test_second_site(self):
+        _, only, sites, some, negative, positive = blocks("08b", "turtle")
+        self.assertEqual(some.replace("someValuesFrom", "allValuesFrom"), only)
+        query, = blocks("08b", "sparql")
+        request = self.save("listed.rq", query)
+        source = (self.study / "library.ttl").read_text(encoding="utf-8") + "\n" + sites
+        for case, additions, expected, listed in [
+            ("initial", [], "UNKNOWN", ["eastSite"]),
+            ("some", [some], "UNKNOWN", ["eastSite"]),
+            ("only", [only], "YES", ["eastSite"]),
+            ("conflict", [only, negative], "INCONSISTENT", ["eastSite"]),
+            ("negative", [some, negative], "NO", ["eastSite"]),
+            ("negative removed", [some], "UNKNOWN", ["eastSite"]),
+            ("explicit", [some, positive], "YES", ["depot", "eastSite"]),
+        ]:
+            with self.subTest(case=case):
+                path = self.save("two-sites.ttl", "\n".join([source, *additions]))
+                result = self.practice("query", path, request)
+                rows = [f"https://example.org/ontology-course/library#{name}" for name in listed]
+                self.assertEqual(result.splitlines(), ["place", *rows, f"rows / 行数 = {len(rows)}"])
+                if case == "only":
+                    expanded = self.practice("query", path, request, "--rl")
+                    self.assertEqual([line.split("#")[-1] for line in expanded.splitlines()[1:-1]],
+                                     ["depot", "eastSite"])
+                    self.assertEqual(self.practice("query", path, request), result)
+                probe = self.run_case("java", "-cp", JAR, HERE / "Probe.java", path,
+                                      "depot", "a", "BranchSite", success=expected != "INCONSISTENT")
+                self.assertIn(expected + " /", probe)
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_north(self):
         shutil.copyfile(JAR, self.study / "robot.jar")
         model = (self.study / "north.ttl").read_text(encoding="utf-8") + blocks("15", "turtle")[0]
