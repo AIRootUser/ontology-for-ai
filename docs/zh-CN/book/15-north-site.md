@@ -2,6 +2,8 @@
 
 [English](../../en/book/15-north-site.md) · [学习路线](../../../README.zh-CN.md) · [术语表](reference.md) · [按主题查阅](coverage.md)
 
+**只想试试换个行业建模？** 直接做[选课练习](#course-registration)。先用纸笔预测，验证时按[首页](../../../README.zh-CN.md#跑一次实验)准备 Python 环境即可，无需 Java 或 Protégé。
+
 <a name="p-13"></a>
 
 这是一次从已知事实出发的独立建模。请交付 `north.ttl`、查询、校验形状和一张实际结果表。先读五个能力问题，试着只写输入，完成后再展开参考答案。
@@ -169,6 +171,8 @@ python examples/practice.py north
 
 **选做，检查练习环境。** 若想判断是自己的作业还是环境有问题，可在仓库根目录运行 `python examples/test_practice.py`。[八项回归测试](../../../examples/test_practice.py)会在临时目录用书中的代码块重建样例，覆盖第一张图、维修单改派、西区可选列、并列周报、规则扩展、推理探针、北区验收及选课迁移题。没有 `study/robot.jar` 时两项 Java 相关测试会标记为跳过。看到 `skipped` 就不能当作全套通过。
 
+<a name="course-registration"></a>
+
 ## 迁移题　同一门课同一学期，谁教 Mia？
 
 教务助手要按报名单 R7 给 Mia 指出任课教师。教务处有以下三条开课记录，开课号在本系统中唯一。R7 是你能看到的唯一一条报名记录，写着 Mia 选了 SP1。你拿到的是名单节选。
@@ -247,6 +251,29 @@ pyshacl -s study/staffing.ttl study/campus.ttl
 **再试一个会通过校验的错误。** 恢复数据，把查询中的整个 `OPTIONAL` 行替换为 `OPTIONAL { ?other :course ?course ; :term ?term ; :teacher ?teacher }`。输出里 SP1 会同时配到 Lin 和 Kim，校验仍通过。新变量 `?other` 可以匹配同课程同学期的任一班。两行教师不同，`DISTINCT` 也救不了这个关联。恢复原查询后应只剩 Lin。
 
 Bo 的报名情况仍未知。增加一条 Bo 的报名也符合你已经看到的记录。要回答“没有报名”，还需要明确核对范围和时点，并拿到覆盖该范围的完整名单或明确的否定证据。
+
+</details>
+
+**再做一次预测。** 保留三条开课记录和原查询，只把 R7 末尾的 `:SP1` 改成 `:SP3`。重新运行查询和校验。零行能说明 Mia 没有报名吗？
+
+<details>
+<summary>追踪一条还在文件里、却从答案中消失的报名</summary>
+
+先看 `campus.ttl` 最后一行。R7 仍然把 Mia 连到 SP3。查询第一行图模式能找到它，第二行却要求 SP3 同时有课程和学期。节选里没有 SP3 的开课记录，匹配在到达可选的教师字段之前就中断了。
+
+这时会同时看到 `行数 = 0` 和 `Conforms: True`。原形状从标为 `:Offering` 的三个班出发，它们都有教师。要发现报名指向了缺失的班级，还得从报名出发检查一次。
+
+把下面几行追加到 `study/staffing.ttl`，保留原文件和前缀。这里约定每条报名都应指向本次提交中标为开课记录的节点。
+
+~~~turtle
+:RegistrationCheck a sh:NodeShape ;
+    sh:targetClass :Registration ;
+    sh:property [ sh:path :offering ; sh:minCount 1 ; sh:class :Offering ] .
+~~~
+
+再运行 `pyshacl -s study/staffing.ttl study/campus.ttl`。报告应有 `ClassConstraintComponent`，焦点是 R7，路径是 `:offering`，值是 SP3。把 R7 改回 SP1，再跑原来的两条命令，应只查到 Lin 且校验通过。
+
+给教务员的答复应是“能查到 Mia 的报名，但这份导出缺少 SP3 的开课记录，请核对开课号或补齐数据”。这项检查只确认目标的类型。若还要保证课程与学期齐全，需分别为这两个属性增加必填检查。
 
 </details>
 
