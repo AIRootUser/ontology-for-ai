@@ -139,6 +139,25 @@ Replace the quoted value with the full IRI in angle brackets from the table. Kee
 
 </details>
 
+**3. The assistant says “just one missing quote.” Will fixing it be enough?** Keep the first seven lines. Replace the entire ladder line with the one below. The closing quote is missing on purpose. Predict what will happen if you add only that quote, then test your prediction.
+
+~~~text
+lib:ladder a lib:Tool ; lib:keptAt "eastSite .
+~~~
+
+<details>
+<summary>Repair the syntax, then follow the link to the site</summary>
+
+Save and rerun `python examples/practice.py rdf study/first.ttl` after each step. Read the reason for each `STOP` before deciding what to change.
+
+1. **Leave the line as shown.** Look for line 8 and `Check the closing quote`. The parser is still reading the string, so it cannot check the site yet. This works whether or not your editor adds a final newline.
+2. **Add only the closing quote.** The line now ends in `"eastSite" .`. Expect `Missing` and `Extra` instead. The file parses, but the ladder points to text. If you see `Check the final period`, restore the period first.
+3. **Replace all of `"eastSite"` with `lib:eastSite`.** Keep the period and rerun. Expect `PASS 6 triples`. Both tools now point to the same site.
+
+If you used the full address and see `Space inside IRI`, compare the text inside the angle brackets with the table above. Check for `east Site` in place of `eastSite`. The address must match the drill's site exactly. The checker only reads your file. Save each repair yourself.
+
+</details>
+
 Work in `study/` from here on. `init` fills in missing copies. To start an exercise over, rename that copy as a backup and rerun `init`. You author `first.ttl` yourself. If a file cannot be found, check for a hidden `.txt` suffix and confirm the terminal is still at the repository root.
 
 ## Bring the repair sheet into the lab
