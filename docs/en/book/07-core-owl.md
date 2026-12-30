@@ -101,7 +101,7 @@ javac -version
 python -c "import hashlib; print(hashlib.file_digest(open('study/robot.jar','rb'),'sha256').hexdigest() == '53cd275c8e4c0dad1fc2c1c34174876795cd7d6b6926e1444adcbb0cb3c7ab26')"
 ~~~
 
-In Chapters 7–11 the probe reads `study/library.ttl`, your copy of the full example. The last three words are subject, question and object. Use `a` for membership, `same` for identity or an object property for a relationship. Names are case-sensitive. Omit `lib:`.
+The next three commands ask the probe to read `study/library.ttl`, your copy of the full example. The last three words are subject, question and object. Use `a` for membership, `same` for identity or an object property for a relationship. Names are case-sensitive. Omit `lib:`.
 
 ~~~sh
 java -cp study/robot.jar examples/Probe.java study/library.ttl drill a Tool
@@ -111,14 +111,66 @@ java -cp study/robot.jar examples/Probe.java study/library.ttl futureLoan forToo
 
 Expect `YES`, `NO` and `UNKNOWN` in order. The second claim has an explicit negative assertion. The third refers to a different loan and lacks evidence either way. The [probe](../../../examples/Probe.java) checks OWL 2 DL structure and consistency before asking both the positive and negative questions. For `INCONSISTENT` undo the conflicting change first. Misspelled names get a separate error. If Java cannot find the source file, return to the repository root. If it cannot find OWLAPI, check the jar name and location.
 
-### Check your first prediction
+### Does a correct answer prove the explanation?
 
-Open the [full lab checklist](../../../examples/owl2/README.md#english). Predict whether the drill remains a Tool if the Power Tool subclass axiom is removed. Try the first snippet on its own, then consider the full file.
+An agent says, “The drill is a tool because Power Tool is a subclass of Tool.” The probe answers `YES`. A teammate accidentally removes that subclass axiom. **Would a test that only asks whether the drill is a Tool catch the mistake?**
+
+Try it on paper first. Cover up `lib:PowerTool rdfs:subClassOf lib:Tool .` in the opening snippet. The drill is still a Power Tool, but nothing in that snippet now establishes Tool membership. What changes in the [full file](../../../examples/owl2/library.ttl)? Circle the **individual classified as a Tool** in each row.
+
+| Route | Starting fact | Which rule applies, and to which end? |
+| --- | --- | --- |
+| Subclass | `drill a PowerTool` | Every Power Tool is a Tool. Keep the same individual. |
+| Domain | `drill normallyKeptAt eastSite` | The subproperty first gives `drill keptAt eastSite`. The domain of `keptAt` is Tool, so look at the subject. |
+| Range | `loan17 forTool drill` | The range of `forTool` is Tool, so look at the object. The subject is the loan. |
+
+Make three predictions. What happens if you remove the subclass axiom? What if you cut all three routes? Starting with all three cut, would restoring any one of them suffice on its own?
+
+#### Check six cases in one run
+
+Once the JDK and jar are ready, run the following from the repository root. It reads the original example and builds independent copies in memory. It leaves `study/library.ttl` untouched and ignores any changes you made there.
+
+~~~sh
+java -cp study/robot.jar examples/owl2/CheckLibrary.java examples/owl2/library.ttl
+~~~
 
 <details>
-<summary>Compare the two inputs</summary>
+<summary>Find the six drill a Tool lines and check your predictions</summary>
 
-The isolated snippet has no other evidence. In the full file the normal site implies `keptAt`, whose domain entails Tool. The range of `loan17 forTool drill` gives a third route. Delete the subclass line under `lib:PowerTool a owl:Class ;` in the copy, together with the final block starting at `[] a owl:Axiom`, which annotates that same axiom. The first probe still returns YES. Remove the drill's `normallyKeptAt` line and loan17's `forTool` line as well. Only now does it return UNKNOWN. Restore the three lines and annotation. A correct result alone cannot identify its proof.
+~~~text
+PASS drill a Tool | full graph | YES
+PASS drill a Tool | without subclass | YES
+PASS drill a Tool | none of the three | UNKNOWN
+PASS drill a Tool | subclass only | YES
+PASS drill a Tool | domain only | YES
+PASS drill a Tool | range only | YES
+~~~
+
+`PASS` means the result matched the expectation. The rightmost column is the reasoner's answer. The first two answers agree because either the storage record or the loan suffices. The third case retains facts such as the asset code. They establish neither Tool membership nor its negation, hence `UNKNOWN`. Each of the last three cases keeps just one of the routes in the table to see whether it works independently.
+
+If the subclass axiom goes missing, the first check still passes. The `subclass only` check reports `expected YES, got UNKNOWN`. If someone enters `drill a Tool` directly, the third case gives a surprising `YES`. This is why we test each route alone and also remove them all.
+
+</details>
+
+#### Investigate a copy yourself
+
+In your editor save a copy of [examples/owl2/library.ttl](../../../examples/owl2/library.ttl) as `study/paths.ttl`. Make the following edits cumulatively. Save and rerun the same command after each step. First confirm `YES` on the unedited copy.
+
+~~~sh
+java -cp study/robot.jar examples/Probe.java study/paths.ttl drill a Tool
+~~~
+
+1. Under `lib:PowerTool a owl:Class ;` remove just the next line, `rdfs:subClassOf lib:Tool ;`. Keep the label and the matching line under `HandTool`. Also remove the final block from `[] a owl:Axiom ;` through the period on the `lib:sourceNote` line. It [annotates that very axiom](https://www.w3.org/TR/owl2-mapping-to-rdf/#Translation_of_Axioms_with_Annotations).
+2. Under `lib:drill` remove `lib:normallyKeptAt lib:eastSite ;`. Identify the remaining evidence before checking the result.
+3. Under `lib:loan17` remove `lib:forTool lib:drill ;`. Keep the duration and the negative assertion about the wrench.
+
+<details>
+<summary>What if the last step still gives YES?</summary>
+
+Expect `YES → YES → UNKNOWN` after the three edits. The loan still supplies evidence after step 2. Once that link is gone, knowing that the loan excludes the wrench does not identify the drill.
+
+Check that the command reads `study/paths.ttl`. Then search for `owl:annotatedSource lib:PowerTool`. With the course's ROBOT 1.9.11, we still got `YES` after deleting the three lines but leaving the final axiom annotation block in place. Remove that entire block and retry. This is about how the file loads. A [source note](10-datatypes-metadata.md) by itself has no power to classify a drill.
+
+Finally restore only the storage link from step 2. Expect `YES` again. You can now cite a specific reason in the agent's reply. The drill is kept at East Site and the domain of that property makes its subject a Tool. Repeating the original subclass explanation would give the right conclusion for a reason the file no longer supports.
 
 </details>
 
