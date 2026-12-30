@@ -49,6 +49,19 @@ class Practice(unittest.TestCase):
         self.assertIn("Missing", error)
         self.assertIn("Extra", error)
 
+    def test_sticker_lookup(self):
+        data = self.study / "west" / "data.ttl"
+        original = data.read_text(encoding="utf-8")
+        for code in ("T-101", "T-901", "T-102"):
+            with self.subTest(code=code):
+                data.write_text(original.replace('"T-101"', f'"{code}"'), encoding="utf-8")
+                result = self.run_case(sys.executable, data.parent / "run.py")
+                self.assertIn("SPARQL after inference: 2 rows", result)
+                rows = [line.strip() for line in result.splitlines()]
+                self.assertIn(f"lib:drill {code}", rows)
+                self.assertIn("lib:ladder T-102", rows)
+                self.assertIn("SHACL base data conforms: True", result)
+
     def test_west_and_optional(self):
         data = self.study / "west/data.ttl"
         self.save("west/data.ttl", data.read_text(encoding="utf-8") + "\n".join(blocks("13", "turtle")))
