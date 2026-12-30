@@ -143,6 +143,25 @@ RL / 规则扩展 drill a Tool = True ladder a PowerTool = False
 
 </details>
 
+**3. 助手说“只差一个引号”，修完就能交吗？** 保留前七行，把梯子那行整体换成下面这一行。这里故意漏了一个右引号。先预测只补引号后会看到什么，再逐步验证。
+
+~~~text
+lib:ladder a lib:Tool ; lib:keptAt "eastSite .
+~~~
+
+<details>
+<summary>沿着同一行，从读不完到连对地点</summary>
+
+每一步都保存并重跑 `python examples/practice.py rdf study/first.ttl`。先看 `STOP` 后的原因，再决定改什么。
+
+1. **保持原样。** 提示指向第 8 行，出现 `Check the closing quote`。解析器还在等字符串结束，暂时无法核对地点。编辑器是否在文件末尾自动换行，都能看到这条提示。
+2. **只补上右引号。** 行尾变成 `"eastSite" .`。现在换成了 `Missing` 和 `Extra`。文件已经能读完，梯子指向的却是一段文字。若还看到 `Check the final period`，先补上末尾的英文句点。
+3. **把整段 `"eastSite"` 换成 `lib:eastSite`。** 保留句点，重跑应恢复 `PASS 6 triples`。现在两件工具都指向同一个地点。
+
+若你用完整地址，遇到 `Space inside IRI`，对照上表检查尖括号内是否把 `eastSite` 打成了 `east Site`。这里要用与电钻完全相同的地址。核对器只读文件，改完要自己保存。
+
+</details>
+
 后面都在 `study/` 练习。`init` 只补缺少的副本。想重做某题，先把那一份改名留档，再运行 `init`。`first.ttl` 由你自己写，复制的材料中没有它。遇到找不到文件，先查是否另存为了 `.ttl.txt`，再确认终端仍在仓库根目录。
 
 ## 把纸背的维修单带进来
