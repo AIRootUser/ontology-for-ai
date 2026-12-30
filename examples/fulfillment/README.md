@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | [16](../../docs/zh-CN/book/16-business.md) | 写业务问题，准备目录 | `python examples/fulfillment/workshop.py init stage4` |
 | [17](../../docs/zh-CN/book/17-design.md) | 在前缀下写类、关系和公理 | `python examples/fulfillment/workshop.py model stage4` |
-| [18](../../docs/zh-CN/book/18-integration.md) | 写转换脚本并生成仓库表 | `python examples/fulfillment/workshop.py mapping stage4` |
+| [18](../../docs/zh-CN/book/18-integration.md) | 写转换脚本并生成仓库表。[行数没变，怎么多出两件？](reconcile.md#简体中文) | `python examples/fulfillment/workshop.py mapping stage4` |
 | [19](../../docs/zh-CN/book/19-decision.md)–[21](../../docs/zh-CN/book/21-approval.md) | 用自己的文件决策，按第 20 章选接本地模型 | `python examples/fulfillment/run.py --model stage4/model.ttl --data stage4/data --draft --lang zh` |
 | [22](../../docs/zh-CN/book/22-acceptance.md) | 保留 held 与 released 两份快照再验收 | `python examples/fulfillment/workshop.py grade stage4` |
 
@@ -85,7 +85,7 @@ python examples/fulfillment/eval_model.py
 | --- | --- | --- |
 | [16](../../docs/en/book/16-business.md) | Scope the question and initialize a folder | `python examples/fulfillment/workshop.py init stage4` |
 | [17](../../docs/en/book/17-design.md) | Write classes, properties and axioms below the prefixes | `python examples/fulfillment/workshop.py model stage4` |
-| [18](../../docs/en/book/18-integration.md) | Write the adapter and generate the warehouse table | `python examples/fulfillment/workshop.py mapping stage4` |
+| [18](../../docs/en/book/18-integration.md) | Write the adapter and generate the warehouse table. [Same row count, two extra pieces?](reconcile.md#english) | `python examples/fulfillment/workshop.py mapping stage4` |
 | [19](../../docs/en/book/19-decision.md)–[21](../../docs/en/book/21-approval.md) | Make decisions on your files. Optionally connect a local model in Chapter 20 | `python examples/fulfillment/run.py --model stage4/model.ttl --data stage4/data --draft --lang en` |
 | [22](../../docs/en/book/22-acceptance.md) | Preserve both held and released snapshots for grading | `python examples/fulfillment/workshop.py grade stage4` |
 

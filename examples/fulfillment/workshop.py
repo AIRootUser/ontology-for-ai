@@ -8,7 +8,7 @@ from rdflib import Graph, OWL, RDF
 
 from agent import run_agent
 from ledger import simulate
-from pipeline import F, HERE, Stop, expand, ingest, iri, read_model, validate_raw
+from pipeline import F, HERE, Stop, expand, ingest, iri, local, read_model, validate_raw
 
 # This older warehouse export uses different field names, column order and codes.
 EXPORT = """site,serial,material,qa,allocated,physical,rev
@@ -83,9 +83,15 @@ def check_mapping(data):
     expect("manifest", manifest, original)
     # Raw records use named nodes. Source record numbers are part of this contract.
     if set(raw) != set(reference):
-        missing = sorted(reference - raw)
-        extra = sorted(raw - reference)
-        raise Stop(f"MAPPING missing {missing[:1]} unexpected {extra[:1]}")
+        def first_fact(diff):
+            if not diff:
+                return "-"
+            subject, predicate, value = min(diff)
+            ns = reference.namespace_manager
+            return f"{local(subject)} {predicate.n3(ns)} {value.n3(ns)}"
+
+        raise Stop(f"MAPPING\n  missing    {first_fact(reference - raw)}"
+                   f"\n  unexpected {first_fact(raw - reference)}")
     print("PASS mapping | 5 WMS rows | East and West B11 separated | sources preserved")
 
 
