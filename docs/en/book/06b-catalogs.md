@@ -81,6 +81,8 @@ Trace T101. Fill in `?concept = :drills`, follow `:powerTools` to `:equipment`, 
 
 Why separate the changes? If you change both conditions, zero rows could mean the ancestor was unreachable or the starting concept lacked a label in the chosen language.
 
+<a name="catalog-evidence"></a>
+
 ## Test an agent's answer after a catalog rename
 
 A patron asks, “**Which items in the library’s drill category have passed the test for drilling through wood?**” The search box now covers the repair desk too. Work out which results belong in the answer before you run any code. You'll run two queries an agent could call, without starting a model.
@@ -165,6 +167,50 @@ Restore the original repair desk label and run this query again. Then put the sh
 Only T101 qualifies before and after the rename. What if you just kept the `true` rows from the label search? That looks correct at first, but it would include R7 as soon as R7 passed. The second query still excludes it because it belongs only to the repair desk entry. Recording a pass for T103 brings the result from one row to two.
 
 With only the rename, a suitable reply is “T101 has a recorded pass among the library’s drills. We still need to verify T103.” Nothing here establishes availability or a reservation. Revisit the library exercise above and try replacing the catalog entry, tool and test result with a subject heading, physical copy and shelf record.
+
+</details>
+
+### Both rows show `true`. Why is one item missing from the pass list?
+
+Continue with the last copy. Both entries are labeled “电钻”, R7 has `false`, and T101 and T103 each have one `true` result. Check that `passed.rq` returns T101 and T103. Now simulate an export error. In `study/search.ttl`, put double quotes around T103's value only. **Replace** the line with `:T103 :passedWoodTest "true" .` and remove the old version.
+
+Predict which list will change. Save and rerun both commands below. An assistant reads only the first result and says both tools passed. What should it check next?
+
+~~~sh
+python examples/practice.py query study/search.ttl study/names.rq
+python examples/practice.py query study/search.ttl study/passed.rq
+~~~
+
+<details>
+<summary>Inspect the types before reporting a pass for T103</summary>
+
+The search still shows `T103 | drills | true`. Only T101 remains on the pass list. The practice tool prints each value as text and leaves its type out of the display. Save the following query as `study/result-types.rq`. It finds library drills with recorded results and uses [`DATATYPE`](https://www.w3.org/TR/sparql11-query/#func-datatype) to show the type of each value in the third column.
+
+~~~sparql
+PREFIX : <https://example.org/workshop#>
+SELECT ?item ?passed (DATATYPE(?passed) AS ?type) WHERE {
+  ?item :category :drills .
+  ?item :passedWoodTest ?passed .
+}
+ORDER BY ?item
+~~~
+
+~~~sh
+python examples/practice.py query study/search.ttl study/result-types.rq
+~~~
+
+Read the names at the ends of the addresses.
+
+| Item | Displayed value | Type | Matches `passed.rq`? |
+| --- | --- | --- | --- |
+| T101 | `true` | `#boolean` | Yes |
+| T103 | `true` | `#string` | No |
+
+Under the [Turtle rules for literals](https://www.w3.org/TR/turtle/#literals), `true` is a Boolean and plain `"true"` is a string. Both lines parse. `passed.rq` looks for a record with the Boolean value `true` on that item.
+
+**Reply to the patron first.** “T101 has a recorded pass. T103's result arrived as text, so we need to check the original test report.” The type mismatch gives no evidence of a failed test. The assistant should leave the meaning of the text open until it can verify the source.
+
+**Verify the repair.** Suppose the original report confirms T103 passed and the exporter added quotes by mistake. Restore just that line to `:T103 :passedWoodTest true .`, save and rerun all three queries. The search display stays the same. T103's type changes to `#boolean` and the pass list contains T101 and T103 again.
 
 </details>
 
