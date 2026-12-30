@@ -42,6 +42,134 @@ lib:ShortDurationHours a rdfs:Datatype ;
 
 数据范围也能用交集、并集和补集组合。比如“允许 1 至 24 或 48 至 72”是两个数据范围的并集。确认工具支持你用到的数据类型和 facet。用范围推理前，顺便检查记录有没有把小时和分钟混填或把 `"12"` 当整数。
 
+<a name="short-form"></a>
+
+## 同一笔借用，为什么被归为短期，表单却拒收？
+
+**先在纸上判断。** 借用库依照申请时的计划时长确定费率，归还后结算。柜台记录了 25 小时的计划。后来另一个系统又送来一个数字 1。导入程序把两个数都写进了 `durationHours`。结算 Agent 准备用短期费率。请先分别回答两问。
+
+| 谁在问 | 需要什么证据？ |
+| --- | --- |
+| OWL 推理机 | 已知这是一笔借用，能否确定它至少有一个落在 1 至 24 之间的整数时长？ |
+| 短期申请表 | 提交的计划时长是否恰好有一个值，而且是 1 至 24 之间的整数？ |
+
+<details>
+<summary>先决定 Agent 该怎么做</summary>
+
+数值 1 满足 `some`，所以能推出 `ShortLoan`。表单有两处问题，计划时长栏里有两个不同的值，且 25 超出上限。Agent 应保留两条来源记录，暂停提交，查清两个数字各自表示什么。不能挑较小值、取平均或用后到的记录覆盖前一条。
+
+</details>
+
+### 让两种检查读取同一个文件
+
+按[第 7 章](07-core-owl.md#probe)准备 Python 环境、`study/`、JDK 17 和 `study/robot.jar`。把仓库原始的 [library.ttl](../../../examples/owl2/library.ttl) 另存为 `study/hours.ttl`。找到已有的两行，**先不要改**。
+
+~~~turtle
+lib:loan18 a owl:NamedIndividual, lib:Loan ;
+    lib:durationHours 25 .
+~~~
+
+新建 `study/short-form.ttl`，只粘贴下段。`sh:targetNode` 让这张表只检查 `loan18`，即使时长缺失也能找到它。`sh:path` 指定计划时长。把最小数量和最大数量都设为 1，要求恰好一个值。后三项检查类型和上下界。**这张表只用于短期通道。** 普通借用可以计划 25 小时。
+
+~~~turtle
+@prefix lib: <https://example.org/ontology-course/library#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+lib:ShortForm a sh:NodeShape ;
+    sh:targetNode lib:loan18 ;
+    sh:property [
+        sh:path lib:durationHours ;
+        sh:minCount 1 ;
+        sh:maxCount 1 ;
+        sh:datatype xsd:integer ;
+        sh:minInclusive 1 ;
+        sh:maxInclusive 24
+    ] .
+~~~
+
+在仓库根目录**逐条运行**下面两条命令。每次只改 `study/hours.ttl`，保存后重跑两条。第一条用 HermiT 判断分类，第二条用 pySHACL 检查提交图，`-i none` 关闭预推理。违规会使第二条命令以非零状态退出，仍可读报告。
+
+~~~sh
+java -cp study/robot.jar examples/Probe.java study/hours.ttl loan18 a ShortLoan
+python -m pyshacl -i none -s study/short-form.ttl study/hours.ttl
+~~~
+
+初始应看到 `UNKNOWN` 和 `Conforms: False`。在报告里找到 `Focus Node: lib:loan18`、`Result Path: lib:durationHours`、`MaxInclusiveConstraintComponent` 和值 25。一个不合格值足以让这张表拒收。原模型仍允许另一个合格值存在，所以还不能推出“肯定不属于短期”。
+
+### 核实第二个值的来源
+
+1. **保留 25。** 在 `hours.ttl` 末尾另起一行追加下段。保存并重跑。看清 `Results (2)` 里的两个原因，报告顺序可能不同。
+
+~~~turtle
+lib:loan18 lib:durationHours 1 .
+~~~
+
+2. 假设已经核对原始单据，25 是计划小时数，1 是归还时记录的实际小时数。**只把刚追加的那一行替换为下面两行**，保留原计划。重跑两条命令。哪一项违规消失了？
+
+~~~turtle
+lib:actualHours a owl:DatatypeProperty .
+lib:loan18 lib:actualHours 1 .
+~~~
+
+<details>
+<summary>核对修复前后，决定是否可以提交</summary>
+
+第一步是 `YES`，表单同时报 `MaxCountConstraintComponent` 和 `MaxInclusiveConstraintComponent`。第二步回到 `UNKNOWN`，只剩上限违规。`actualHours` 没有参与短期定义，表单也只数 `durationHours`。若仍有两个违规，检查原来的 `durationHours 1` 是否还在。
+
+字段已经分清，计划仍是 25 小时。应按普通借用流程核对，不能为了让短期表单通过而改成 24。实际系统还需保留来源、单位和时间。
+
+</details>
+
+### 只改一个条件，区分未知、否定和矛盾
+
+撤掉刚才的两行 `actualHours`，回到原始的 25 小时。若业务确认每笔借用最多只有一个计划时长，试着在末尾追加下面的公理。它对**所有**使用这个属性的记录生效。
+
+~~~turtle
+lib:durationHours a owl:FunctionalProperty .
+~~~
+
+先重跑一次，再保留这条公理，追加前面的 `lib:loan18 lib:durationHours 1 .`。即使第一条命令报异常，也要单独跑表单检查。
+
+<details>
+<summary>为什么一次得到 NO，另一次直接报错？</summary>
+
+只有 25 时得到 `NO`。功能性排除了其他不同的计划时长，唯一可能的值又在范围外。表单仍只报上限违规。
+
+同时给出 25 和 1 时，两个不同的整数不能同时是唯一值。探针以 `INCONSISTENT` 异常退出，此时不能采信分类。表单仍能独立指出数量超限和数值越界。功能性不会替你选择哪个数才是真的，也不要求字段必填。
+
+</details>
+
+### 自测边界和引号
+
+重新从原始案例复制出 `study/hours.ttl`，不要保留功能性或第二个值。每次只替换 `loan18` 记录中 `durationHours` 后的 `25`，分别试 `0`、`1`、`24` 和 `"24"`。最后试留空，把整段 `loan18` 改为一行 `lib:loan18 a owl:NamedIndividual, lib:Loan .`，注意末尾的句点。每次都运行两条命令。
+
+<details>
+<summary>对照五次输出，找出应该先修的字段</summary>
+
+| 填入的值 | HermiT | 表单报告关键词 |
+| --- | --- | --- |
+| `0` | UNKNOWN | MinInclusive |
+| `1` | YES | 通过 |
+| `24` | YES | 通过 |
+| `"24"` | INCONSISTENT | Datatype、MinInclusive、MaxInclusive |
+| 缺失 | UNKNOWN | MinCount |
+
+Turtle 中 `24` 是整数，`"24"` 是字符串。完整模型给 `durationHours` 定了整数值域。字符串与它冲突。随书的 pySHACL 还会报告两个边界比较失败，因为它无法拿字符串和整数做这种比较。先查导入类型，再检查数值。不要把三条报告误读成三个独立的数据错误。
+
+</details>
+
+**换到配送业务。** 加急通道接受 1 至 24 个整小时的承诺时长。已完成的配送单里有 `promised_minutes = 1500` 和 `actual_minutes = 60`。Agent 能把第二个数换算成 1 小时，据此核销加急费吗？若承诺改为 1,440 分钟呢？
+
+<details>
+<summary>核对字段、单位和审批边界</summary>
+
+先按字段分开，再换算单位。承诺 1,500 分钟是 25 小时，实际 60 分钟是 1 小时。只能用承诺值检查加急条件。1,440 分钟正好是 24 小时，满足时长条件。若分钟数除不尽 60，先确认业务如何处理非整小时。通过时长检查也不能替代审批。
+
+</details>
+
+[OWL 数据属性公理](https://www.w3.org/TR/owl2-direct-semantics/#Data_Property_Expression_Axioms) · [SHACL 数量](https://www.w3.org/TR/shacl/#core-components-count) · [SHACL 边界](https://www.w3.org/TR/shacl/#core-components-range)
+
 <a name="p-8-1"></a>
 
 ## 三种注释分别给谁看
@@ -85,23 +213,6 @@ lib:ShortDurationHours a rdfs:Datatype ;
 ### 换了文件名，依赖跟着换吗？
 
 一组人用 `tools:` 缩写词汇，另一组用 `lib:`。如果展开后的 IRI 相同，两组仍然在说同一个名字。反过来，即使文件名和前缀都不变，换掉导入版本也可能引入一条新的互斥公理。排查时记录本体 IRI、版本 IRI、实际载入的文件，再用本章的重叠反例比较结果。
-
-## 同一条 25 小时的记录，怎样得到三种判断？
-
-在 `study/library.ttl` 上先问一次，再逐行做下表的实验。每一次都从原版开始，运行同一命令。
-
-~~~sh
-java -cp study/robot.jar examples/Probe.java study/library.ttl loan18 a ShortLoan
-~~~
-
-| 对 loan18 的操作 | 回答 | 哪个条件起作用 |
-| --- | --- | --- |
-| 保留 25 | UNKNOWN | 还可能有第二个值 |
-| 将 25 换成 24 | YES | 上端点也在区间内 |
-| 保留 25，追加 `lib:loan18 lib:durationHours 1 .` | YES | 至少一个合格值即可 |
-| 保留 25，只追加 `lib:durationHours a owl:FunctionalProperty .` | NO | 另一个不同的合格值已不可能 |
-
-若后两步叠在一起，先出现的是不一致。声明功能性之前要向业务方确认“计划时长”和“实际时长”是否被误放在同一个字段里。写入 `"24"` 还会碰到另一层问题，字符串不满足属性的整数值域。换成整数 `24`，恢复文件。
 
 [Primer §7](https://www.w3.org/TR/owl2-primer/#Advanced_Use_of_Datatypes) · [Primer §8.1](https://www.w3.org/TR/owl2-primer/#Annotating_Axioms_and_Entities) · [Primer §8.2](https://www.w3.org/TR/owl2-primer/#Ontology_Management) · [Primer §8.3](https://www.w3.org/TR/owl2-primer/#Entity_Declarations) · [OWL 2 Structural Specification](https://www.w3.org/TR/owl2-syntax/)
 
