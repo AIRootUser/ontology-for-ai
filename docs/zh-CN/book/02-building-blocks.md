@@ -70,12 +70,48 @@ flowchart LR
 
 “采用型号”是**属性**，可以反复用在不同实物上。“A 采用型号 M”是用这个属性说出的一条**事实**。因此，图中的“关系”说的是对象之间怎样相连，“对象属性”给这种关系起了一个可重复使用的名字。
 
-**对照一份真文件。** 打开[随书数据](../../../examples/tool-library/data.ttl)，从 `lib:drill` 开头的那一行往下读三行。先不学语法，只认三个位置。这里的 `lib:drill` 相当于 A，`lib:eastSite` 是另一个可追踪的对象，`"T-101"` 是贴纸上的值。取名里有 `drill` 这几个字母，能证明它属于电钻类吗？
+**对照一份真文件。** 打开[随书数据](../../../examples/tool-library/data.ttl)，从 `lib:drill` 开头的那行读到 `"T-101"` 为止。先不学语法，只认三个位置。这里的 `lib:drill` 相当于 A，`lib:eastSite` 是另一个可追踪的对象，`"T-101"` 是贴纸上的值。取名里有 `drill` 这几个字母，能证明它属于电钻类吗？
 
 <details>
 <summary>只看文件里写下的证据</summary>
 
 这份小样例直接把它归到 `lib:PowerTool`，并用 `lib:keptAt` 连接服务点，用 `lib:assetCode` 记录编号。它没写图中的电钻类和型号记录。读者能看懂名字，程序需要类型断言或能推出类型的公理。对照[词汇文件](../../../examples/tool-library/ontology.ttl)也能看出，`lib:PowerTool` 是类，`lib:drill` 是具体对象。大小写只是本例的命名习惯。
+
+</details>
+
+### 每件工具都只有一个编号，怎么还会找错？
+
+回到刚才的[数据文件](../../../examples/tool-library/data.ttl)。这次比较电钻和梯子，仓管员确认它们是两件不同的实物。右边三列分别代表三个时刻，每次换标只改电钻的编号值。
+
+| 始终跟踪的实物 | 原始记录 | 第一次换标 | 第二次换标 |
+| --- | --- | --- | --- |
+| 电钻 `lib:drill` | T-101 | T-901 | T-102 |
+| 梯子 `lib:ladder` | T-102 | T-102 | T-102 |
+
+柜台收到指令：“把编号 T-102 的工具送修。”逐列作答。先从每件实物出发，数它在这一列有几个编号。再圈出这一列所有的 T-102，沿行往左看。**哪一次每件工具都恰好有一个编号，助手却必须停下来核实？**
+
+<details>
+<summary>核对候选，给柜台写一句回复</summary>
+
+原始记录和第一次换标后都只找到梯子。第二次换标后，两件实物各有一个编号，反查却找到了两件。可以这样回复：“T-102 同时匹配电钻和梯子，尚未创建维修单。请核对机身序列号或资产档案。”取第一行会把显示顺序当成证据，把两条记录合并又会丢掉一件实物。
+
+再想一步。假设一年后梯子已经退役，只有电钻还用 T-102。去年的维修单只写了 T-102，能凭今天唯一的匹配认定当时修了电钻吗？要查开单时的编号分配记录。如果当时也有重号，还得找当时的机身序列号或经核实的维修对象。已经核实并连到实物的旧单，换标时保留原来的连线。
+
+</details>
+
+<details>
+<summary>可选实验 · 只改一处，亲眼看见校验通过和两个候选同时出现</summary>
+
+按[首页](../../../README.zh-CN.md#跑一次实验)装好依赖，在仓库根目录运行。第一行只执行一次，复制出独立目录。遇到 `FileExistsError` 时另取一个新目录名，下面的路径也一起换。
+
+~~~sh
+python -c "from shutil import copytree; copytree('examples/tool-library', 'sticker-lab')"
+python sticker-lab/run.py
+~~~
+
+在 `sticker-lab/data.ttl` 里把 `"T-101"` 改为 `"T-901"`，保留引号，保存后只重跑第二行。再把同一处改为 `"T-102"`，保存、重跑。先跳过开头的 0 行，每次都看 `SPARQL after inference` 下的两行。按工具名和上表对照，行序可能变。最后应同时看到 `lib:drill T-102`、`lib:ladder T-102` 和 `SHACL base data conforms: True`。
+
+为什么仍然是 `True`？[本例的校验规则](../../../examples/tool-library/shapes.ttl)对每件工具分别数编号，[最少一个、最多一个](https://www.w3.org/TR/shacl/#MinCountConstraintComponent)，且必须是字符串。它没有逐个编号去数工具。末尾带 `missing-code` 的 `False` 来自另一项故意漏填编号的砂光机测试。开头的 0 行和推理后的 2 行为什么不同，见[第 13 章](13-query-validation.md)。实验只在本地查数据、做校验，不会真的送修。
 
 </details>
 
