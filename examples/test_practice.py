@@ -57,8 +57,9 @@ class Practice(unittest.TestCase):
             (":sku :C ; :qty 2", ":sku :C ; :qty 20", ["B | 2 | R1"]),
             (monday, "2026-06-08T00:00:00Z", []),
             (monday, "2026-06-04T14:00:00Z", ["B | 2 | R1", "B | 2 | R2"]),
+            ("2026-06-05T11:00:00Z", "2026-06-04T14:00:00Z", ["B | 2 | R1"]),
         ]:
-            with self.subTest(change=new):
+            with self.subTest(original=old, change=new):
                 self.assertEqual(source.count(old), 1)
                 check(source.replace(old, new), expected)
 
