@@ -519,6 +519,48 @@ class Practice(unittest.TestCase):
             else:
                 self.assertEqual(result.strip(), "STOP NOT_IN_SCOPE")
 
+    def duration_cases(self):
+        _, record, shape, extra, actual, functional = blocks("10", "turtle")
+        source = (self.study / "library.ttl").read_text(encoding="utf-8")
+        self.assertEqual(source.count(record), 1)
+        self.save("short-form.ttl", shape)
+        empty = "lib:loan18 a owl:NamedIndividual, lib:Loan ."
+        for case, replacement, answer, violations in [
+            ("plan only", record, "UNKNOWN", ["MaxInclusive"]),
+            ("mixed fields", record + "\n" + extra, "YES", ["MaxCount", "MaxInclusive"]),
+            ("separate fields", record + "\n" + actual, "UNKNOWN", ["MaxInclusive"]),
+            ("functional", record + "\n" + functional, "NO", ["MaxInclusive"]),
+            ("conflicting values", "\n".join([record, functional, extra]), "INCONSISTENT",
+             ["MaxCount", "MaxInclusive"]),
+            ("below minimum", record.replace("25", "0"), "UNKNOWN", ["MinInclusive"]),
+            ("lower endpoint", record.replace("25", "1"), "YES", []),
+            ("upper endpoint", record.replace("25", "24"), "YES", []),
+            ("string", record.replace("25", '"24"'), "INCONSISTENT",
+             ["Datatype", "MinInclusive", "MaxInclusive"]),
+            ("missing", empty, "UNKNOWN", ["MinCount"]),
+        ]:
+            path = self.save("hours.ttl", source.replace(record, replacement))
+            yield case, path, answer, violations
+
+    def test_duration_form(self):
+        for case, path, _, violations in self.duration_cases():
+            with self.subTest(case=case):
+                report = self.run_case(sys.executable, "-m", "pyshacl", "-i", "none", "-s",
+                                       self.study / "short-form.ttl", path, success=not violations)
+                self.assertIn(f"Conforms: {not violations}", report)
+                self.assertCountEqual(re.findall(r"Violation in (\w+)ConstraintComponent", report), violations)
+                if violations:
+                    self.assertIn("Focus Node: lib:loan18", report)
+                    self.assertIn("Result Path: lib:durationHours", report)
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
+    def test_duration_membership(self):
+        for case, path, answer, _ in self.duration_cases():
+            with self.subTest(case=case):
+                result = self.run_case("java", "-cp", JAR, HERE / "Probe.java", path,
+                                       "loan18", "a", "ShortLoan", success=answer != "INCONSISTENT")
+                self.assertIn(answer + " /", result)
+
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_north(self):
         shutil.copyfile(JAR, self.study / "robot.jar")
