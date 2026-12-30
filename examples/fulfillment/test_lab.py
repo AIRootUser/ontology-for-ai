@@ -6,14 +6,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
-from rdflib import Graph, OWL, RDF
+from rdflib import Graph, Literal, OWL, RDF
 
 from agent import ollama, run_agent
+from contracts import evaluate
 from ledger import simulate
-from pipeline import F, HERE, Stop, expand, ingest, inspect_lots, inspect_order, iri, validate_raw
+from pipeline import CLOCK, F, HERE, Stop, expand, ingest, inspect_lots, inspect_order, iri, validate_raw
 from supplier import prepare
 from workshop import check_mapping, check_model, grade, init
 
@@ -72,6 +74,37 @@ class Lab(unittest.TestCase):
         self.mutate("crm.csv", "C17,true", "C17,unknown", "UNKNOWN_POLICY")
         self.mutate("erp.csv", "C17", "C19", "forCustomer Class")
         self.mutate("erp.csv", "F7,8", "F7,", "EMPTY_FIELD")
+
+    def test_contract_versions(self):
+        terms = Graph().parse(HERE / "contracts.ttl", format="turtle")
+        order = inspect_order(self.graph, KEY)
+        lots = inspect_lots(self.graph, order)
+        instant = datetime.fromisoformat(CLOCK)
+        customer = self.raw.value(iri("line", *KEY.split("/")), F.forCustomer)
+
+        def plan(project, at=instant):
+            return evaluate(terms, customer, project, at, order["requested"], lots)
+
+        for project, at, version, outcome, amount in [
+            ("A", instant - timedelta(seconds=1), "A-1", "REVIEW", 0),
+            ("A", instant, "A-2", "PARTIAL", 6),
+            ("B", instant, "B-1", "REVIEW", 0),
+        ]:
+            matches, decision = plan(project, at)
+            self.assertEqual(matches, [iri("contract", version)])
+            self.assertEqual((decision["available"], decision["outcome"], decision["proposed"]),
+                             (6, outcome, amount))
+
+        old, new = iri("contract", "D-1"), iri("contract", "D-2")
+        with patch("contracts.decide") as calculate:
+            self.assertEqual(plan("C"), ([], None))
+            self.assertEqual(plan("D"), ([old, new], None))
+            calculate.assert_not_called()
+
+        terms.set((old, F.validUntil, Literal(instant)))
+        matches, decision = plan("D")
+        self.assertEqual(matches, [new])
+        self.assertEqual(decision["proposed"], 6)
 
     def test_impossible_balance(self):
         self.mutate("wms.csv", "7,3,31", "7,8,31", "lot/EAST/B11 reserved LessThanOrEquals")

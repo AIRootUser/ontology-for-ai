@@ -1,0 +1,29 @@
+@prefix f: <https://example.org/fulfillment#> .
+@prefix customer: <https://example.org/demo/customer/> .
+@prefix v: <https://example.org/demo/contract/> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# The previous A term ends exactly when the replacement begins.
+v:A-1 a f:ContractVersion ; f:forCustomer customer:C17 ; f:project "A" ;
+    f:validFrom "2026-05-01T00:00:00Z"^^xsd:dateTime ;
+    f:validUntil "2026-06-01T10:00:00Z"^^xsd:dateTime ; f:partialAllowed false .
+v:A-2 a f:ContractVersion ; f:forCustomer customer:C17 ; f:project "A" ;
+    f:validFrom "2026-06-01T10:00:00Z"^^xsd:dateTime ;
+    f:validUntil "2026-07-01T00:00:00Z"^^xsd:dateTime ; f:partialAllowed true .
+
+v:B-1 a f:ContractVersion ; f:forCustomer customer:C17 ; f:project "B" ;
+    f:validFrom "2026-05-01T00:00:00Z"^^xsd:dateTime ;
+    f:validUntil "2026-07-01T00:00:00Z"^^xsd:dateTime ; f:partialAllowed false .
+
+# Same project, different customer.
+v:C-1 a f:ContractVersion ; f:forCustomer customer:C42 ; f:project "C" ;
+    f:validFrom "2026-05-01T00:00:00Z"^^xsd:dateTime ;
+    f:validUntil "2026-07-01T00:00:00Z"^^xsd:dateTime ; f:partialAllowed true .
+
+# Overlapping versions are ambiguous even when the two flags agree.
+v:D-1 a f:ContractVersion ; f:forCustomer customer:C17 ; f:project "D" ;
+    f:validFrom "2026-05-01T00:00:00Z"^^xsd:dateTime ;
+    f:validUntil "2026-07-01T00:00:00Z"^^xsd:dateTime ; f:partialAllowed true .
+v:D-2 a f:ContractVersion ; f:forCustomer customer:C17 ; f:project "D" ;
+    f:validFrom "2026-06-01T00:00:00Z"^^xsd:dateTime ;
+    f:validUntil "2026-08-01T00:00:00Z"^^xsd:dateTime ; f:partialAllowed true .
