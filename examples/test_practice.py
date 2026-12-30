@@ -58,6 +58,29 @@ class Practice(unittest.TestCase):
         self.assertIn("Thu | —", result)
         self.assertIn("行数 = 2", result)
 
+    def test_catalog_label_collision(self):
+        catalog = (self.study / "catalog.ttl").read_text(encoding="utf-8")
+        original = catalog + "\n" + blocks("06b", "turtle")[-1]
+        renamed = original.replace('"钻拧工具"@zh', '"电钻"@zh')
+        names, passed = blocks("06b", "sparql")
+        search = self.save("names.rq", names)
+        evidence = self.save("passed.rq", passed)
+        base = "https://example.org/workshop#"
+
+        def rows(source, request):
+            result = self.practice("query", self.save("search.ttl", source), request)
+            return result.replace(base, "").splitlines()[1:-1]
+
+        library = ["T101 | drills | true", "T103 | drills | —"]
+        self.assertEqual(rows(original, search), library)
+        self.assertEqual(rows(renamed, search), ["R7 | driversAndDrills | false", *library])
+        self.assertEqual(rows(original, evidence), ["T101"])
+        self.assertEqual(rows(renamed, evidence), ["T101"])
+        repair_pass = renamed.replace(":passedWoodTest false", ":passedWoodTest true")
+        self.assertEqual(rows(repair_pass, search), ["R7 | driversAndDrills | true", *library])
+        self.assertEqual(rows(repair_pass, evidence), ["T101"])
+        self.assertEqual(rows(renamed + "\n:T103 :passedWoodTest true .", evidence), ["T101", "T103"])
+
     def test_weekly_tie(self):
         data = self.study / "loans.ttl"
         self.save("loans.ttl", data.read_text(encoding="utf-8") + blocks("13b", "turtle")[-1])
