@@ -48,9 +48,11 @@ def main():
 
     DeductiveClosure(OWLRL_Semantics).expand(graph)
     after = [(tool, str(code)) for tool, code in graph.query(query)]
-    print(f"SPARQL after inference: {len(after)} rows")
+    unit = "row" if len(after) == 1 else "rows"
+    print(f"SPARQL after inference: {len(after)} {unit}")
     for tool, code in after:
-        print(f"  {graph.namespace_manager.normalizeUri(tool)} {code}")
+        display = code if code.strip() else f"[blank, length={len(code)}]"
+        print(f"  {graph.namespace_manager.normalizeUri(tool)} {display}")
 
     shapes = load_graph("shapes.ttl")
     valid, base_report, _ = validate(
