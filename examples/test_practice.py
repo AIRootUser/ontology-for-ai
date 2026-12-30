@@ -58,6 +58,35 @@ class Practice(unittest.TestCase):
         self.assertIn("Thu | —", result)
         self.assertIn("行数 = 2", result)
 
+    def test_blank_codes(self):
+        rule, = blocks("04", "turtle")
+        west = self.study / "west"
+        data = (west / "data.ttl").read_text(encoding="utf-8")
+        shapes = (west / "shapes.ttl").read_text(encoding="utf-8")
+        missing = data.replace(' ;\n    lib:assetCode "T-101" .', ' .')
+        for strict in (False, True):
+            if strict:
+                self.save("west/shapes.ttl", shapes.replace("sh:datatype", rule + "\n        sh:datatype"))
+            for code, display in [(None, None), ("", "[blank, length=0]"), ("   ", "[blank, length=3]"),
+                                  ("T-102", "T-102"), ("T-101", "T-101")]:
+                with self.subTest(strict=strict, code=code):
+                    self.save("west/data.ttl", missing if code is None else data.replace("T-101", code))
+                    result = self.run_case(sys.executable, west / "run.py")
+                    rows, report = result.split("SHACL base data conforms: ")
+                    base = report.split("SHACL base +")[0]
+                    self.assertIn("lib:ladder T-102", rows)
+                    if code is None:
+                        self.assertIn("after inference: 1 row\n", rows)
+                        self.assertNotIn("lib:drill", rows)
+                        self.assertIn("False\n  lib:drill missing required value at lib:assetCode", base)
+                        continue
+                    self.assertIn("after inference: 2 rows", rows)
+                    self.assertIn(f"lib:drill {display}\n", rows)
+                    if strict and code in ("", "   "):
+                        self.assertIn("False\n  lib:drill violates sh:PatternConstraintComponent", base)
+                    else:
+                        self.assertEqual(base.strip(), "True")
+
     def test_weekly_tie(self):
         data = self.study / "loans.ttl"
         self.save("loans.ttl", data.read_text(encoding="utf-8") + blocks("13b", "turtle")[-1])
