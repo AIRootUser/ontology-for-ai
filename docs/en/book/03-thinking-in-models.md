@@ -63,10 +63,12 @@ Check that the premises can hold together first. Then ask what proves the claim 
 
 </details>
 
+<a name="evidence-lab"></a>
+
 <details>
 <summary>Optional lab · Reproduce all four cases with the course files, now or after Chapter 7</summary>
 
-Follow the [first two steps of Chapter 6](06-rdf-to-owl.md#desk) for Python and `study/`, then [Chapter 7](07-core-owl.md#probe) to set up and verify Java and `robot.jar`. Work from the repository root. Save a copy of the [full example](../../../examples/owl2/library.ttl) as `study/evidence.ttl`. Edit only this copy. Keep the drill entry throughout. The one-tool limit applies to `SingleToolLoan`. Nothing in the file requires `loan17` to be a single-tool loan.
+Follow the [first two steps of Chapter 6](06-rdf-to-owl.md#desk) for Python and `study/`, then [Chapter 7](07-core-owl.md#probe) to set up and verify Java and `robot.jar`. Work from the repository root. Back up any previous work with the same filenames. Save a copy of the [full example](../../../examples/owl2/library.ttl) as `study/evidence.ttl`. Edit only this copy. Keep the drill entry throughout. The one-tool limit applies to `SingleToolLoan`. Nothing in the file requires `loan17` to be a single-tool loan.
 
 Find these four lines near the end of the copy. Read the subject `loan17`, the relationship `forTool` and the object `wrench`. The opening `NegativePropertyAssertion` negates the whole relationship. Together the lines form one negative card.
 
@@ -105,13 +107,65 @@ java -cp study/robot.jar examples/Probe.java study/evidence.ttl loan17 forTool w
 3. **C**　Append the positive card on a new line to B. Save and rerun. Still getting zero rows? Check capitalization and the final period.
 4. **D**　Keep the positive card and paste all four negative lines back at the end. The query still finds a row. The second command exits with a nonzero status. Look for `INCONSISTENT` in the exception. A spelling or parsing error doesn't count.
 
-**One last challenge.** Remove both cards from D. Check that you are back at B with zero rows and `UNKNOWN`. Now add only the line below. It says this loan covers exactly one tool. Will the row count change? Do you still need a negative card to answer “no”?
+**Try a one-tool limit.** Remove both cards from D. Check that you are back at B with zero rows and `UNKNOWN`. Now add only the line below. It says this loan covers exactly one tool. Will the row count change? Do you still need a negative card to answer “no”?
 
 ~~~turtle
 lib:loan17 a lib:SingleToolLoan .
 ~~~
 
-Run both commands again. Expect zero rows and `NO`. The loan includes the drill, and the file says the wrench is distinct from the drill (`owl:differentFrom`). Including the wrench would exceed the one-tool limit. This time you **derived a negative** and can point to all three premises. Restore A by copying the original file over `study/evidence.ttl`.
+Run both commands again. Expect zero rows and `NO`. The loan includes the drill, and the file says the wrench is distinct from the drill (`owl:differentFrom`). Including the wrench would exceed the one-tool limit. This time you **derived a negative** and can point to all three premises.
+
+**Will removing the statement of difference change the answer?** Keep the one-tool limit and the drill entry, with neither card present. Make these two edits in sequence. Predict the result, save and run both commands after each edit.
+
+1. In the `lib:wrench` record, remove `owl:differentFrom lib:drill .` and replace the semicolon at the end of the preceding `lib:assetCode "T-101"` line with a period. You still get zero rows and `NO`. Another proof survives. The drill is a power tool and the wrench is a hand tool. [These classes are disjoint](https://www.w3.org/TR/owl2-direct-semantics/#Class_Expression_Axioms), so no single item can belong to both.
+2. In the `lib:HandTool a owl:Class` block only, remove `owl:disjointWith lib:PowerTool .` and again end the preceding line with a period. Now you get zero rows and `UNKNOWN`. Two readings fit. If both names refer to one item, the single slot already covers it. If they refer to different items, the wrench is excluded. Removing evidence of difference does not establish identity.
+
+These edits test which premises a proof needs. Restore A by copying the original over `study/evidence.ttl`. Run both commands to confirm zero rows and `NO`.
+
+</details>
+
+<a name="zero-rows"></a>
+
+### How can four empty results lead to four different answers?
+
+The desk record `desk17` lists the wrench. The warehouse record `loan17` lists just the drill and allows multiple tools. The assistant searches for a direct link from `loan17` to the wrench. Both identifiers end in 17. Can we use the desk entry to answer the warehouse question?
+
+On paper, answer “Does `loan17` include the wrench?” four times. ① Nobody has checked the two IDs. ② The original receipt confirms they refer to the same loan. ③ The warehouse also supplies a negative card for `loan17`. ④ In a copy, withdraw only the identity confirmation from step ②. Keep the negative card.
+
+<details>
+<summary>Check each reply against the evidence that changed</summary>
+
+| Step | Raw rows | Reasoner check | What to tell the desk |
+| --- | ---: | --- | --- |
+| ① Only the desk lists the wrench | 0 | `UNKNOWN` | The matching digits cannot establish that these records describe the same loan |
+| ② Same loan confirmed | 0 | `YES` | The desk entry puts the wrench on the loan the warehouse calls `loan17` |
+| ③ Add the negative card | 0 | `INCONSISTENT` | The same loan includes and excludes the wrench. Pause and check both sources |
+| ④ Suppose we lack the identity confirmation | 0 | `NO` | The warehouse explicitly excludes the wrench. The desk entry remains, but we can no longer attribute it to this loan |
+
+**Why doesn't step ② return one row?** The query looks in the file for `loan17 → forTool → wrench`. All four versions contain `desk17 → forTool → wrench` instead. The reasoner can also use the evidence that both names refer to the same loan. Drawing that conclusion leaves the original file unchanged. Step ④ tests a premise. In a real conflict, reconcile the sources before changing any evidence.
+
+</details>
+
+<details>
+<summary>Optional replay · Use the same copy, query and two commands as above</summary>
+
+Use the files and commands from the [four-case lab](#evidence-lab). Start from a fresh copy of A and remove the four negative lines to get B. Check for zero rows and `UNKNOWN`. There is no one-tool limit here. Save and rerun both commands after each step. Keep `loan17` in the query and in the Java command throughout.
+
+① Append the desk record on a new line in `study/evidence.ttl`.
+
+~~~turtle
+lib:desk17 a owl:NamedIndividual ; lib:forTool lib:wrench .
+~~~
+
+② Add this line to record the verified identity. Use `owl:sameAs` only when two names refer to the same object. A possible match is insufficient.
+
+~~~turtle
+lib:desk17 owl:sameAs lib:loan17 .
+~~~
+
+③ Paste back all four negative lines. The second command should exit with a nonzero status and report `INCONSISTENT`.
+
+④ Remove just the `owl:sameAs` line from step ②. Keep the desk entry and the negative card. If you get a row at any step, check whether you used `lib:loan17` as the subject of the desk entry or left the positive card from C in place. Restore A from the original file when done.
 
 </details>
 
@@ -169,7 +223,7 @@ S1 and S2 are tools. W1 concerns S1, each repair ticket concerns exactly one ite
 
 The ✗ in the middle column needs a proof. If W1 also concerned S2, the upper bound would force S1 and S2 to be identical, contradicting their stated difference. The last column gets ?. Each row rules out certainty in one direction. Two examples with “no” alone could never prove “always no.”
 
-Remove only the assertion of difference. The identifiers could now refer to one item and the middle column becomes ? too. This is the evidence we will need when counting objects in [Lesson 8.3](08c-cardinality.md).
+Use just the W1 premises here. They assign no disjoint types to S1 and S2. Remove only the assertion of difference. The identifiers could now refer to one item and the middle column becomes ? too. This is the evidence we will need when counting objects in [Lesson 8.3](08c-cardinality.md).
 
 </details>
 
