@@ -434,5 +434,73 @@ class Lab(unittest.TestCase):
             self.assertEqual(evaluate()["decision"]["outcome"], "REVIEW")
 
 
+class Dispatch(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "dispatch.ttl"
+        self.source = (HERE / "dispatch.ttl").read_text(encoding="utf-8")
+
+    def evaluate(self, text):
+        from dispatch import plan
+        self.path.write_text(text, encoding="utf-8")
+        return plan(expand(Graph(), self.path))
+
+    def test_same_certificate_and_whole_window(self):
+        from dispatch import D
+        rows, draft = self.evaluate(self.source)
+        self.assertIsNone(draft)
+        self.assertEqual(rows, [(D.Alex, "Board-A1", "BUSY Visit20"),
+                                (D.Blair, "Board-B1", "SHORT_VALIDITY"),
+                                (D.Casey, "Board-C1", "WRONG_ZONE")])
+        # A second certificate counts only when it covers the required skill.
+        _, draft = self.evaluate(self.source.replace("d:Board-B2 d:covers d:LV", "d:Board-B2 d:covers d:HV"))
+        self.assertEqual(draft, (D.Blair, 3))
+        # Blair's longer LV certificate cannot establish HV coverage.
+        for expiry, expected in [("15:59:59", None), ("16:00:00", (D.Blair, 3)), ("17:00:00", (D.Blair, 3))]:
+            _, draft = self.evaluate(self.source.replace("15:30:00", expiry))
+            self.assertEqual(draft, expected)
+        # Visit21 ends at the start of the job. A single extra second blocks Blair.
+        renewed = self.source.replace("15:30:00", "17:00:00")
+        rows, draft = self.evaluate(renewed.replace('d:end "2026-06-01T14:00:00', 'd:end "2026-06-01T14:00:01'))
+        self.assertIsNone(draft)
+        self.assertEqual(rows[1][2], "BUSY Visit21")
+        # Without a tie-break rule, two candidates still require review.
+        rows, draft = self.evaluate(renewed.replace("d:serves d:B", "d:serves d:A"))
+        self.assertEqual(sum(status == "CANDIDATE" for _, _, status in rows), 2)
+        self.assertIsNone(draft)
+
+    def test_incomplete_or_broken_evidence(self):
+        for old, new, reason in [("d:complete true", "d:complete false", "INCOMPLETE_ROSTER"),
+                                 ("d:holds d:covers", "d:covers d:holds", "SKILL_CHAIN"),
+                                 ("15:30:00Z", "15:30:00", "WINDOW Board-B1")]:
+            with self.assertRaisesRegex(Stop, reason):
+                self.evaluate(self.source.replace(old, new))
+
+    def test_booking_owner_must_be_on_the_shift(self):
+        # A mistyped ID must not turn a booked technician into a free one.
+        typo = self.source.replace("d:Alex d:booked", "d:Aelx d:booked")
+        self.path.write_text(typo, encoding="utf-8")
+        for lang in ("zh", "en"):
+            cmd = [sys.executable, str(HERE / "dispatch.py"), "--data", str(self.path), "--lang", lang]
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stderr.strip(), "STOP UNKNOWN_BOOKING_OWNER Aelx Visit20")
+            self.assertEqual(result.stdout, "")
+        rows, draft = self.evaluate(self.source)
+        self.assertEqual(rows[0][2], "BUSY Visit20")
+        self.assertIsNone(draft)
+
+    def test_competing_visit(self):
+        renewed = self.source.replace("15:30:00", "17:00:00")
+        self.path.write_text(renewed, encoding="utf-8")
+        for lang in ("zh", "en"):
+            cmd = [sys.executable, str(HERE / "dispatch.py"), "--data", str(self.path), "--race", "--lang", lang]
+            result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+            self.assertIn("DRAFT Blair | Shift7 v3", result.stdout)
+            self.assertEqual(result.stdout.splitlines()[-2:], ["STALE_DRAFT | v3 → v4", "Blair | BUSY NewVisit"])
+            self.assertEqual(self.path.read_text(encoding="utf-8"), renewed)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

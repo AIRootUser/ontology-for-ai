@@ -1,0 +1,31 @@
+@prefix d: <https://example.org/dispatch/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Ticket WO42, line 10. All windows include the start and exclude the end.
+d:WO42-10 d:zone d:A ; d:needs d:HV ;
+    d:start "2026-06-01T14:00:00Z"^^xsd:dateTime ; d:end "2026-06-01T16:00:00Z"^^xsd:dateTime .
+
+# Staff IDs, service zones and credentials. Each certificate has its own validity.
+d:Alex  d:serves d:A ; d:holds d:Board-A1 .
+d:Blair d:serves d:A ; d:holds d:Board-B1, d:Board-B2 .
+d:Casey d:serves d:B ; d:holds d:Board-C1 .
+
+d:Board-A1 d:covers d:HV ;
+    d:start "2026-01-01T00:00:00Z"^^xsd:dateTime ; d:end "2026-12-31T00:00:00Z"^^xsd:dateTime .
+d:Board-B1 d:covers d:HV ;
+    d:start "2026-01-01T00:00:00Z"^^xsd:dateTime ; d:end "2026-06-01T15:30:00Z"^^xsd:dateTime .
+d:Board-B2 d:covers d:LV ;
+    d:start "2026-01-01T00:00:00Z"^^xsd:dateTime ; d:end "2026-12-31T00:00:00Z"^^xsd:dateTime .
+d:Board-C1 d:covers d:HV ;
+    d:start "2026-01-01T00:00:00Z"^^xsd:dateTime ; d:end "2026-12-31T00:00:00Z"^^xsd:dateTime .
+
+# The scheduler supplies the full on-duty roster and all bookings for this window.
+d:Shift7 d:revision 3 ; d:complete true ; d:member d:Alex, d:Blair, d:Casey .
+d:Alex d:booked d:Visit20 .
+d:Visit20 d:start "2026-06-01T15:00:00Z"^^xsd:dateTime ; d:end "2026-06-01T16:30:00Z"^^xsd:dateTime .
+d:Blair d:booked d:Visit21 .
+d:Visit21 d:start "2026-06-01T13:00:00Z"^^xsd:dateTime ; d:end "2026-06-01T14:00:00Z"^^xsd:dateTime .
+
+# A skill hint is independent of time and zone.
+d:skillHint a owl:ObjectProperty ; owl:propertyChainAxiom ( d:holds d:covers ) .

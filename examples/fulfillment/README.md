@@ -16,7 +16,7 @@
 | [17](../../docs/zh-CN/book/17-design.md) | 在前缀下写类、关系和公理 | `python examples/fulfillment/workshop.py model stage4` |
 | [18](../../docs/zh-CN/book/18-integration.md) | 写转换脚本并生成仓库表。[行数没变，怎么多出两件？](reconcile.md#简体中文) | `python examples/fulfillment/workshop.py mapping stage4` |
 | [19](../../docs/zh-CN/book/19-decision.md)–[21](../../docs/zh-CN/book/21-approval.md) | 用自己的文件决策，按第 20 章选接本地模型 | `python examples/fulfillment/run.py --model stage4/model.ttl --data stage4/data --draft --lang zh` |
-| [22](../../docs/zh-CN/book/22-acceptance.md) | 保留 held 与 released 两份快照再验收 | `python examples/fulfillment/workshop.py grade stage4` |
+| [22](../../docs/zh-CN/book/22-acceptance.md) | 保留 held 与 released 两份快照再验收。[换行业，试做技师派工](dispatch.md#简体中文) | `python examples/fulfillment/workshop.py grade stage4` |
 
 **先跑参考案例。** 按[首页](../../README.zh-CN.md#跑一次实验)安装 Python 3.12 和依赖，在仓库根目录运行。省略 `--model` 或 `--data` 时分别使用随书本体或数据。下面使用合成数据和离线策略，库存交易只在内存中模拟。
 
@@ -91,7 +91,7 @@ python examples/fulfillment/eval_model.py
 | [17](../../docs/en/book/17-design.md) | Write classes, properties and axioms below the prefixes | `python examples/fulfillment/workshop.py model stage4` |
 | [18](../../docs/en/book/18-integration.md) | Write the adapter and generate the warehouse table. [Same row count, two extra pieces?](reconcile.md#english) | `python examples/fulfillment/workshop.py mapping stage4` |
 | [19](../../docs/en/book/19-decision.md)–[21](../../docs/en/book/21-approval.md) | Make decisions on your files. Optionally connect a local model in Chapter 20 | `python examples/fulfillment/run.py --model stage4/model.ttl --data stage4/data --draft --lang en` |
-| [22](../../docs/en/book/22-acceptance.md) | Preserve both held and released snapshots for grading | `python examples/fulfillment/workshop.py grade stage4` |
+| [22](../../docs/en/book/22-acceptance.md) | Preserve both held and released snapshots for grading. [Try technician dispatch](dispatch.md#english) | `python examples/fulfillment/workshop.py grade stage4` |
 
 **Try the reference first.** Follow the [Python 3.12 setup](../../README.md#try-the-lab) and run from the repository root. Omitting `--model` or `--data` selects the reference ontology or dataset respectively. The examples use synthetic records, an offline planner and an in-memory reservation service.
 
