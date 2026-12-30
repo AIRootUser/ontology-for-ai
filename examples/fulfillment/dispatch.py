@@ -42,8 +42,14 @@ def evaluate(graph):
         raise Stop("INCOMPLETE_ROSTER")
     start, end = window(graph, JOB)
     skill, zone = one(graph, JOB, D.needs), one(graph, JOB, D.zone)
+    # This export contains bookings for one shift only. Validate the owner
+    # before reading from the roster, or a typo can hide a conflicting visit.
+    members = set(graph.objects(SHIFT, D.member))
+    for owner, visit in sorted(graph.subject_objects(D.booked)):
+        if owner not in members:
+            raise Stop(f"UNKNOWN_BOOKING_OWNER {label(owner)} {label(visit)}")
     rows = []
-    for person in sorted(graph.objects(SHIFT, D.member)):
+    for person in sorted(members):
         relevant = []
         valid = []
         for cert in sorted(graph.objects(person, D.holds)):

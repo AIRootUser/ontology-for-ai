@@ -38,7 +38,32 @@ python examples/fulfillment/dispatch.py --lang zh
 python -c "from pathlib import Path; open('my-dispatch.ttl', 'xb').write(Path('examples/fulfillment/dispatch.ttl').read_bytes())"
 ~~~
 
-预期甲 `BUSY Visit20`、乙 `SHORT_VALIDITY`、丙 `WRONG_ZONE`，结果为 `REVIEW`。三人都有 HV 线索，各自缺一项条件。只在 `my-dispatch.ttl` 的 `d:Board-B1` 记录里把 `15:30:00Z` 改为 `17:00:00Z`，保存。
+预期甲 `BUSY Visit20`、乙 `SHORT_VALIDITY`、丙 `WRONG_ZONE`，结果为 `REVIEW`。三人都有 HV 线索，各自缺一项条件。
+
+### 预约一条没少，为什么会把忙人当成空闲？
+
+先在副本里做一次故障实验。这份排班导出只包含 Shift7 当班人员的预约。名单和预约里的人员编号必须能对上。找到 `d:Alex d:booked d:Visit20 .`，**只在这一行**把 `d:Alex` 改成 `d:Aelx`。保留 `d:complete true`，也不要改人员名单和预约时间。
+
+如果只从名单里逐人查预约，还能查到 Alex 的 Visit20 吗？先预测，再运行。
+
+~~~sh
+python examples/fulfillment/dispatch.py --data my-dispatch.ttl --lang zh
+~~~
+
+<details>
+<summary>对照程序输出，沿两个方向检查人员编号</summary>
+
+1. 从名单出发查 Alex。现在预约挂在另一个标识 Aelx 下，Alex 看起来空闲了。这样逐人检查会错误地给 Alex 起草派工单。
+2. 从预约出发查归属。Visit20 的人员编号 Aelx 在名单中找不到。程序先做这项检查，因此以非零状态退出，显示 `STOP UNKNOWN_BOOKING_OWNER Aelx Visit20`，不生成草案。
+3. 把这一行改回 `d:Alex`，重跑。应重新看到 `Alex | Board-A1 | BUSY Visit20` 和 `REVIEW`。这一次证据齐全，只是没有人满足全部条件。
+
+`complete true` 是来源方声明已导出全部记录。核对人员编号可以发现这里的拼写错误，但如果误填成名单内的另一个真实编号，仍需回到排班系统对账。接入多班次数据时，先按班次划分预约和名单。
+
+</details>
+
+### 只延长一张证书
+
+先确认副本中的 Visit20 已恢复到 Alex 名下。只在 `my-dispatch.ttl` 的 `d:Board-B1` 记录里把 `15:30:00Z` 改为 `17:00:00Z`，保存。
 
 ~~~sh
 python examples/fulfillment/dispatch.py --data my-dispatch.ttl --lang zh
@@ -89,7 +114,32 @@ python examples/fulfillment/dispatch.py --lang en
 python -c "from pathlib import Path; open('my-dispatch.ttl', 'xb').write(Path('examples/fulfillment/dispatch.ttl').read_bytes())"
 ~~~
 
-Expect Alex `BUSY Visit20`, Blair `SHORT_VALIDITY`, Casey `WRONG_ZONE`, then `REVIEW`. All three have evidence of HV training. Each fails a different condition. In `my-dispatch.ttl`, change just `15:30:00Z` to `17:00:00Z` on the `d:Board-B1` record and save.
+Expect Alex `BUSY Visit20`, Blair `SHORT_VALIDITY`, Casey `WRONG_ZONE`, then `REVIEW`. All three have evidence of HV training. Each fails a different condition.
+
+### How could a busy technician look free when no booking was dropped?
+
+Introduce one fault in the copy. This export contains only bookings for members of Shift7. Staff IDs in the bookings must match the roster. Find `d:Alex d:booked d:Visit20 .` and change `d:Alex` to `d:Aelx` **on that line only**. Keep `d:complete true`, the roster and the visit times unchanged.
+
+If you start from each person on the roster, can you still find Alex's Visit20? Predict the result before running the check.
+
+~~~sh
+python examples/fulfillment/dispatch.py --data my-dispatch.ttl --lang en
+~~~
+
+<details>
+<summary>Compare the output and check staff IDs in both directions</summary>
+
+1. Start with Alex on the roster. The booking now belongs to a different identifier, Aelx. Alex appears free. Checking only from this direction would wrongly produce a draft for Alex.
+2. Start with the booking. The owner of Visit20, Aelx, is missing from the roster. The program checks this first, exits with a nonzero status and prints `STOP UNKNOWN_BOOKING_OWNER Aelx Visit20`. It produces no draft.
+3. Restore `d:Alex` on that line and rerun. Expect `Alex | Board-A1 | BUSY Visit20` and `REVIEW`. The evidence is complete this time and nobody meets every condition.
+
+`complete true` is the source's claim that all records were exported. Checking membership catches this typo. A wrong ID that belongs to another roster member still requires reconciliation with the scheduler. For a multi-shift export, group bookings and rosters by shift first.
+
+</details>
+
+### Renew just one certificate
+
+Make sure Visit20 belongs to Alex again. In `my-dispatch.ttl`, change just `15:30:00Z` to `17:00:00Z` on the `d:Board-B1` record and save.
 
 ~~~sh
 python examples/fulfillment/dispatch.py --data my-dispatch.ttl --lang en

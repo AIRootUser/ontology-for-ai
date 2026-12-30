@@ -364,6 +364,20 @@ class Dispatch(unittest.TestCase):
             with self.assertRaisesRegex(Stop, reason):
                 self.evaluate(self.source.replace(old, new))
 
+    def test_booking_owner_must_be_on_the_shift(self):
+        # A mistyped ID must not turn a booked technician into a free one.
+        typo = self.source.replace("d:Alex d:booked", "d:Aelx d:booked")
+        self.path.write_text(typo, encoding="utf-8")
+        for lang in ("zh", "en"):
+            cmd = [sys.executable, str(HERE / "dispatch.py"), "--data", str(self.path), "--lang", lang]
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stderr.strip(), "STOP UNKNOWN_BOOKING_OWNER Aelx Visit20")
+            self.assertEqual(result.stdout, "")
+        rows, draft = self.evaluate(self.source)
+        self.assertEqual(rows[0][2], "BUSY Visit20")
+        self.assertIsNone(draft)
+
     def test_competing_visit(self):
         renewed = self.source.replace("15:30:00", "17:00:00")
         self.path.write_text(renewed, encoding="utf-8")
