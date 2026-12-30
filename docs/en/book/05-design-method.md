@@ -126,6 +126,8 @@ If you drew just “tool has ticket,” follow that arrow and try to identify th
 
 Keep the three loan records L1, L2 and L3. [Lesson 13.2](13b-weekly.md) turns this question into a working report and tests it with multiple tags and tied times.
 
+<a name="returns"></a>
+
 ## Change domains and design a returns report for an AI assistant
 
 A support lead asks, “List products returned at least twice this week. Include the latest return so I can investigate.” You have this synthetic export. A SKU identifies a product. Times are in UTC. One return can have several lines, and line numbers start over on each document.
@@ -192,6 +194,25 @@ Start from the original table for each change. Edit just one cell.
 
 </details>
 
+**Check the documents the assistant cites.** Two reports both say “B appeared on two returns.” Each lists two documents as the latest. Circle every line for B in the [original export](#returns). Try each change separately, starting from the original table. Which documents would you send to the lead?
+
+| Change one acceptance time | Documents the assistant cites | Can you point to a line for B on each one? |
+| --- | --- | --- |
+| Move R2 to June 4 at 14:00 | R1 and R2 | Write down both line IDs |
+| Move R3 to June 4 at 14:00 | R1 and R3 | Which document lacks evidence? |
+
+<details>
+<summary>Follow each return to a line and then to its product</summary>
+
+In both runs, only R1/30 and R2/10 point to B. The weekly count of **two returns** holds up both times. The evidence for “latest” changes.
+
+- **Move R2.** R1 and R2 tie and both contain B. Keep both. The 2 on each row repeats the same weekly count. Adding them would give a spurious 4.
+- **Move R3.** R3/10 points to C. Sharing R1's acceptance time cannot make R3 evidence for B. R2 is back on June 1. It still counts toward the total. Only R1 is latest.
+
+For each document the assistant cites, trace a line to the requested product, then check the acceptance time. Checking the total alone would let the second report through.
+
+</details>
+
 <details>
 <summary>Optional lab · Check your work with the course query runner, now or after Chapter 6</summary>
 
@@ -242,9 +263,13 @@ Once both files are saved, run this command in the terminal. The query assumes t
 python examples/practice.py query study/returns.ttl study/returns.rq
 ~~~
 
-Read the names at the ends of the addresses. Expect one row, **B, 2, R1**. Repeat the changes in the table above, restoring the original data before each one. For the first change, replace `:B` with `:A` only on the line starting with `:R2_10 a :ReturnLine`. For the last two, edit the time on `:R2` to `2026-06-08T00:00:00Z` and `2026-06-04T14:00:00Z` in turn. Keep the quotes and datatype.
+The columns give the SKU, its weekly return count and a latest return ID. Read the names at the ends of the addresses. Expect one row, **B, 2, R1**. Open “Compare designs and check what each link preserves” above. Try the four changes in its final table, restoring the original data before each one. For the first change, replace `:B` with `:A` only on the line starting with `:R2_10 a :ReturnLine`. For the last two, edit the time on `:R2` to `2026-06-08T00:00:00Z` and `2026-06-04T14:00:00Z` in turn. Keep the quotes and datatype.
 
-**Break the query on purpose.** Restore the data. Replace `?doc` with `?line` in both occurrences of `COUNT(DISTINCT ?doc)` and run again. A slips in because it has two lines on R1. Restore the counts, repeat the first data change and remove only the `DISTINCT` after the outer `SELECT`. You now get A, 2, R1 twice. The inner [aggregate](https://www.w3.org/TR/sparql11-query/#aggregates) counts distinct returns. The outer [duplicate elimination](https://www.w3.org/TR/sparql11-query/#modDistinct) shows each combination of product, count and latest return ID once. Tied returns with different IDs both survive. Restore both files when done.
+**Reproduce the incorrect citation.** In the original `study/returns.ttl`, change only `:R3`'s time from `2026-06-05T11:00:00Z` to `2026-06-04T14:00:00Z`. Run the same command. Expect only `B | 2 | R1`. Keep the data fixed. Near the end of `study/returns.rq`, delete the entire line `?lastLine :sku ?sku .`, save and rerun. You now get an extra `B | 2 | R3`. Why didn't duplicate elimination help?
+
+The inner `MAX(?time)` finds the latest acceptance time for B. Looking up `?last` by that time finds both R1 and R3. The deleted line requires a line on the candidate document to point to the same `?sku`. Only R1 passes. The two document IDs differ, so `DISTINCT` keeps both rows. Put the deleted line back in its original place. Check that R3 disappears, then restore the data.
+
+**Try two more mistakes.** Start with the original data and query. Replace `?doc` with `?line` in both occurrences of `COUNT(DISTINCT ?doc)` and run again. A slips in because it has two lines on R1. Restore the counts, change B to A on R2/10 and remove only the `DISTINCT` after the outer `SELECT`. You now get A, 2, R1 twice. The inner [aggregate](https://www.w3.org/TR/sparql11-query/#aggregates) counts distinct returns. The outer [duplicate elimination](https://www.w3.org/TR/sparql11-query/#modDistinct) shows each combination of product, count and latest return ID once. Tied returns with different IDs both survive. Restore both files when done.
 
 </details>
 
