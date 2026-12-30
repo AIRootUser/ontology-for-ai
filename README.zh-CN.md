@@ -11,19 +11,48 @@
 | `SO-1042/10` | C17 允许分批交付 | 6 | **PARTIAL** · 提交 6 件待审批草案 | 2 |
 | `SO-1043/10` | C42 要求一次交齐 | 6 | **REVIEW** · 备 0 件，整单转人工 | 8 |
 
-两次评估独立读取同一份快照。**两单都缺 2 件，只有一单可以先备货。** 你会用本体推断哪些批次已放行且适配 F7，用 Python 按合同计算备货数量，再让 Agent 调用工具，给出能追查到原始记录的答复。
+两次评估独立读取同一份快照。**两单都缺 2 件，只有一单可以先备货。**
+
+**本体在这里做了什么？** 仓库把 B12 这批货标为 `CERTIFIED`（已认证）。业务员知道“已认证的批次都已放行”。我们把这条通用约定写进[本体](examples/fulfillment/model.ttl)，程序就能从记录推出 B12 已放行。再核对规格、计算数量、应用合同条款，Agent 就能说明每个数字的依据。
+
+**先猜一次，不用安装。** 这 6 件合格库存来自 B11 的 4 件和 B12 的 2 件。假设质检员把 B12 改为隔离，仓库里一件货都没搬走，两份合同也没变。现在给两家客户分别建议备几件？
+
+<details>
+<summary>展开核对你的判断，看看哪一步变了</summary>
+
+东仓仍有 21 件空闲，合格的只剩 B11 的 4 件。C17 可以先备 **4 件**。C42 仍要求一次交齐 8 件，建议依然是 **0 件**。两单的缺口都从 2 件变成了 4 件。只看 C42 的最终建议，就会漏掉合格库存的变化。
+
+装好环境后可以自己验证。把[实验数据目录](examples/fulfillment/data)复制到仓库根目录，副本命名为 `hold-lab`。在 `hold-lab/wms.csv` 中只把 B12 的 `CERTIFIED` 改为 `HOLD`。在下面两条运行命令的 `run.py` 后面加上 `--data hold-lab`，检查 B12 那一行是否显示“未证明放行”。
+
+</details>
 
 ## 跑一次实验
 
-用 Python 3.12。下载仓库并解压，在有 `requirements.txt` 的目录打开终端。默认使用合成数据和固定的离线工具选择策略。装好依赖后，无需联网、API Key、模型服务或图数据库。
+[下载整个项目的 ZIP 压缩包](https://github.com/AIRootUser/ontology-for-ai/archive/refs/heads/main.zip)并解压。在能**同时看到** `requirements.txt` 和 `examples/` 的目录打开终端。GitHub 当前文件页的 **Download raw file** 只会保存这一份 README。
+
+实验用 Python 3.12，默认使用合成数据和固定的离线工具选择策略。装好依赖后，无需联网、API Key、模型服务或图数据库。
+
+**macOS 或 Linux**
 
 ~~~sh
-python -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
 ~~~
 
-如果 Python 3.12 的命令是 `python3`，第一行用它。Windows PowerShell 把第二行换成 `.venv\Scripts\Activate.ps1`。运行两次同一个[履约程序](examples/fulfillment/run.py)，只换订单行。
+**Windows PowerShell**
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+~~~
+
+**检查环境。** 在同一个终端运行 `python --version`，应该看到 `Python 3.12.x`。如果创建环境时找不到命令，试试 `python3 --version` 和 `python --version`。用显示 3.12 的命令替换第一行中 `-m venv` 前面的部分，重新运行这两行。如果都没有，先安装 Python 3.12。
+
+安装一次依赖，再运行两次同一个[履约程序](examples/fulfillment/run.py)，只换订单行。
+
+~~~sh
+python -m pip install -r requirements.txt
+~~~
 
 ~~~sh
 python examples/fulfillment/run.py --line SO-1042/10 --draft --lang zh

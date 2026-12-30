@@ -11,19 +11,48 @@ You're building an assistant for a sales desk. East reports 21 free units. After
 | `SO-1042/10` | C17 accepts split deliveries | 6 | **PARTIAL** · Draft six for approval | 2 |
 | `SO-1043/10` | C42 requires one delivery | 6 | **REVIEW** · Propose zero and refer the order for review | 8 |
 
-Each evaluation reads the same snapshot independently. **Both orders are two units short. Only one allows a partial delivery.** In this course for AI developers, you use an ontology to infer which lots are released and match F7, apply the contract in Python and give an agent tools that trace its answer to the source records.
+The agent evaluates each order independently against the same snapshot. **Both orders are two units short. Only one allows a partial delivery.**
+
+**What does the ontology contribute?** The warehouse records lot B12 as `CERTIFIED`. A sales rep knows that every certified lot has been released. We write that general rule into the [ontology](examples/fulfillment/model.ttl) so the program can infer that B12 has been released. After checking specifications, counting units and applying the contract, the agent can trace each number to its source.
+
+**Try a prediction before installing anything.** The six eligible filters come from B11 (four) and B12 (two). Suppose quality control puts B12 on hold. No stock moves and both contracts stay the same. What should the agent propose for each customer?
+
+<details>
+<summary>Check your prediction and trace the change</summary>
+
+East still has 21 free units. Only B11's four now qualify. C17 can take **four**. C42 still needs all eight together, so the proposal stays at **zero**. The shortfall grows from two to four for both customers. The same proposal can hide a change in stock eligibility.
+
+To verify this after setup, copy [the data folder](examples/fulfillment/data) to `hold-lab` at the repository root. In `hold-lab/wms.csv`, change only B12's `CERTIFIED` to `HOLD`. Add `--data hold-lab` after `run.py` in both commands below. Check the B12 row for `release unproven`.
+
+</details>
 
 ## Try the lab
 
-Use Python 3.12. Download and extract the repository, then open a terminal in the directory containing `requirements.txt`. The default agent uses synthetic data and a fixed offline tool selection policy. After setup you can run it without a network connection, API key, model server or graph database.
+[Download the whole project as a ZIP](https://github.com/AIRootUser/ontology-for-ai/archive/refs/heads/main.zip) and extract it. Open a terminal in the folder that contains **both** `requirements.txt` and `examples/`. GitHub's **Download raw file** on this page saves only the README.
+
+The lab uses Python 3.12, synthetic records and a fixed offline policy for choosing tools. After setup you can run it without a network connection, API key, model server or graph database.
+
+**macOS or Linux**
 
 ~~~sh
-python -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
 ~~~
 
-Use `python3` on the first line if that starts Python 3.12 on your machine. In Windows PowerShell replace the second line with `.venv\Scripts\Activate.ps1`. Run the same [fulfillment program](examples/fulfillment/run.py) twice, changing only the order line.
+**Windows PowerShell**
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+~~~
+
+**Check the environment.** Run `python --version` in the same terminal. Expect `Python 3.12.x`. If the first command was missing, try `python3 --version` and `python --version`. Replace the part before `-m venv` with whichever command reports 3.12 and rerun both lines. If neither does, install Python 3.12 first.
+
+Install the dependencies once, then run the same [fulfillment program](examples/fulfillment/run.py) twice, changing only the order line.
+
+~~~sh
+python -m pip install -r requirements.txt
+~~~
 
 ~~~sh
 python examples/fulfillment/run.py --line SO-1042/10 --draft --lang en
