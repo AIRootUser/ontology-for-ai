@@ -81,6 +81,8 @@ python examples/practice.py query study/catalog.ttl study/catalog.rq
 
 为什么先改路径再改语言？同时改两个条件，零行时就分不清究竟没走到祖先，还是走到了却没有该语言的标签。
 
+<a name="catalog-evidence"></a>
+
 ## 给 Agent 的验收题，改个名字会多出一把能用的工具吗？
 
 读者问：“**借用库电钻目录里的哪些实物通过了木板钻孔测试？**”维修部也接入了搜索。先用纸笔判断，搜到的结果里，哪些能写进答复？这里直接运行 Agent 可以调用的两条查询，不需要启动模型。
@@ -165,6 +167,50 @@ python examples/practice.py query study/search.ttl study/passed.rq
 改名前后都只能确认 T101。试想只从同名的搜索结果里挑出 `true` 的行。第一次看似答对了，一旦 R7 也通过测试，就会错把它列进来。第二条查询仍会排除 R7，因为它只挂在维修部词条下。补上 T103 的通过记录后，结果才从一行变成两行。
 
 仅改名时，可以答：“借用库电钻中，T101 有钻孔测试通过记录。T103 暂无记录，需要核实。” 这份数据没有在架或预留信息，不能再承诺现在就能借走。回到上面的图书馆迁移题，试着把“词条、实物、测试结果”换成“主题词、单册、在架记录”。
+
+</details>
+
+### 屏幕上都有 `true`，为什么通过名单少了一件？
+
+沿用上一步的副本。两个词条都叫“电钻”，R7 为 `false`，T101 和 T103 都有一条 `true` 记录。先确认 `passed.rq` 返回 T101、T103。现在模拟一次导出错误。在 `study/search.ttl` 中只给 T103 的值加一对英文双引号，把原来那行**替换**为 `:T103 :passedWoodTest "true" .`。不要保留旧行。
+
+先预测哪份名单会变化。保存后重跑下面两条命令。假如助手只看第一份结果就回答“两件都通过”，你会要求它补查什么？
+
+~~~sh
+python examples/practice.py query study/search.ttl study/names.rq
+python examples/practice.py query study/search.ttl study/passed.rq
+~~~
+
+<details>
+<summary>核对类型，再决定能否把 T103 写进答复</summary>
+
+搜索仍显示 `T103 | drills | true`，通过名单却只剩 T101。练习程序把值转成文字来显示，原来的类型没有显示出来。把下面的查询存为 `study/result-types.rq`。它先找借用库里有测试记录的电钻，再用 [`DATATYPE`](https://www.w3.org/TR/sparql11-query/#func-datatype) 把每个值的类型放进第三列。
+
+~~~sparql
+PREFIX : <https://example.org/workshop#>
+SELECT ?item ?passed (DATATYPE(?passed) AS ?type) WHERE {
+  ?item :category :drills .
+  ?item :passedWoodTest ?passed .
+}
+ORDER BY ?item
+~~~
+
+~~~sh
+python examples/practice.py query study/search.ttl study/result-types.rq
+~~~
+
+只看地址末尾的名字。
+
+| 实物 | 屏幕上的值 | 类型 | 能匹配 `passed.rq` 吗？ |
+| --- | --- | --- | --- |
+| T101 | `true` | `#boolean` | 能 |
+| T103 | `true` | `#string` | 不能 |
+
+[Turtle 的字面量规则](https://www.w3.org/TR/turtle/#literals)让 `true` 表示布尔值，而单独写 `"true"` 得到字符串。两行都能解析。`passed.rq` 要求的是这件实物有布尔值 `true` 的记录。
+
+**先给读者答复。** “T101 有通过记录。T103 的结果字段是文本，需核对原始检测单。” 不能把 T103 报成未通过，也不能替来源系统猜测文本的含义。
+
+**再验证修复。** 假设已核实 T103 确实通过，且导出时误加了引号。只把这条记录改回 `:T103 :passedWoodTest true .`，保存并重跑三条查询。搜索显示不变，T103 的类型变为 `#boolean`，通过名单恢复为 T101、T103。
 
 </details>
 
