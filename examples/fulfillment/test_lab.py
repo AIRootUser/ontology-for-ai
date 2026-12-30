@@ -82,6 +82,38 @@ class Lab(unittest.TestCase):
         with self.assertRaisesRegex(Stop, "Xone"):
             validate_raw(graph)
 
+    def test_inferred_release_of_held_lot_stops_before_agent(self):
+        from run import main
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "quality-check.ttl"
+            out = Path(tmp) / "audit"
+            model = (HERE / "model.ttl").read_text(encoding="utf-8")
+            wrong = model + "\nf:StockLot rdfs:subClassOf f:Released .\n"
+            path.write_text(wrong, encoding="utf-8")
+            args = ["run.py", "--model", str(path), "--line", "SO-1043/10",
+                    "--draft", "--simulate", "approve", "--out", str(out)]
+            with patch.object(sys, "argv", args), patch("run.run_agent") as agent, patch("run.simulate") as reserve:
+                with self.assertRaisesRegex(SystemExit, "STOP INFERENCE_CONFLICT lot/EAST/B13"):
+                    main()
+                agent.assert_not_called()
+                reserve.assert_not_called()
+            self.assertFalse(out.exists())
+
+            # Removing disjointness from a learner's file must not release held stock.
+            graph = Graph().parse(path)
+            graph.remove((F.Released, OWL.disjointWith, F.Quarantined))
+            graph.serialize(path, format="turtle")
+            with self.assertRaisesRegex(Stop, "INFERENCE_CONFLICT lot/EAST/B13"):
+                expand(self.raw, path)
+
+    def test_other_owl_rl_errors_stop_expansion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "wrong.ttl"
+            model = (HERE / "model.ttl").read_text(encoding="utf-8")
+            path.write_text(model + "\nf:OrderLine rdfs:subClassOf f:StockLot .\n", encoding="utf-8")
+            with self.assertRaisesRegex(Stop, "OWL_RL .*line/SO-"):
+                expand(self.raw, path)
+
     def test_effect_of_inference(self):
         order = inspect_order(self.graph, KEY)
         self.assertFalse(any(r["eligible"] for r in inspect_lots(self.raw, order)))

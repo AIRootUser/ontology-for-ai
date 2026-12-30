@@ -6,6 +6,8 @@
 
 **想自己做一套？** 先按下方说明装好依赖。以下命令展示每一步的检查入口，两步之间需要完成对应章节的编辑。已有 `stage4/` 时跳过初始化。所有练习只使用可信的本地本体和合成数据。
 
+[一条写反的公理，为什么能让隔离品进入草案？](conflicts.md#简体中文) 用同一笔订单区分原始数据校验、推理冲突与合同复核。
+
 | 顺序 | 需要做的事 | 在仓库根目录执行 |
 | --- | --- | --- |
 | [16](../../docs/zh-CN/book/16-business.md) | 写业务问题，准备目录 | `python examples/fulfillment/workshop.py init stage4` |
@@ -76,6 +78,8 @@ python examples/fulfillment/eval_model.py
 ## English
 
 **Build your own version.** Install the dependencies below first. Complete the chapter edits between these checkpoints. Skip initialization if you already have a `stage4/` folder. Use only trusted local ontologies and synthetic data.
+
+[How can a reversed axiom put quarantined stock in a draft?](conflicts.md#english) Use one order to distinguish a bad input, a conflicting inference and a contract review.
 
 | Chapter | Work to complete | Run from the repository root |
 | --- | --- | --- |
