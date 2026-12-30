@@ -432,6 +432,47 @@ class Practice(unittest.TestCase):
                     self.assertIn("UNKNOWN /", self.run_case(*probe, "unlocatedTool", "keptAt", "eastSite"))
 
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
+    def test_inventory_states(self):
+        enum, distinct, scan, shape, assumptions, four, stale = blocks("08d", "turtle")
+        source = (self.study / "library.ttl").read_text(encoding="utf-8")
+        for snippet in (enum, distinct):
+            self.assertIn(snippet, source)
+        three = "( lib:onShelf lib:checkedOut lib:underRepair )"
+        listed = source.replace(enum, enum.replace(three, four))
+        separate = listed.replace(distinct, distinct.replace(three, four))
+        updated = shape.replace(three, four)
+        first = assumptions.splitlines()[0]
+        field = "lib:currentState lib:awaitingInspection"
+        for case, model, facts, rule, identity, error in [
+            ("new name", source, scan, shape, "UNKNOWN", "In"),
+            ("one left", source, scan + "\n" + first, shape, "YES", "In"),
+            ("none left", source, scan + "\n" + assumptions, shape, "INCONSISTENT", "In"),
+            ("oneOf", listed, scan, shape, "UNKNOWN", "In"),
+            ("AllDifferent", separate, scan, shape, "NO", "In"),
+            ("sh:in", separate, scan, updated, "NO", None),
+            ("two definitions", separate + "\n" + stale, scan, updated, "INCONSISTENT", None),
+            ("old code", separate, scan.replace(field, "lib:currentState lib:underRepair"), updated, "NO", None),
+            ("typo", separate, scan.replace(field, "lib:currentState lib:awaitingInspectoin"), updated, "NO", "In"),
+            ("absent", separate, scan.rsplit("\n", 1)[0], updated, "NO", "MinCount"),
+        ]:
+            with self.subTest(case=case):
+                path = self.save("state.ttl", model + "\n" + facts)
+                shapes = self.save("state-shape.ttl", rule)
+                answer = self.run_case("java", "-cp", JAR, HERE / "Probe.java", path,
+                                       "awaitingInspection", "same", "underRepair",
+                                       success=identity != "INCONSISTENT")
+                self.assertIn(identity + " /", answer)
+                report = self.run_case(sys.executable, "-m", "pyshacl", "-i", "none", "-s",
+                                       shapes, path, success=error is None)
+                self.assertIn(f"Conforms: {error is None}", report)
+                if error:
+                    for part in (error + "ConstraintComponent", "Focus Node: lib:drill",
+                                 "Result Path: lib:currentState", "Results (1)"):
+                        self.assertIn(part, report)
+                if error == "In":
+                    self.assertIn("Value Node: " + facts.splitlines()[2].split()[2], report)
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_north(self):
         shutil.copyfile(JAR, self.study / "robot.jar")
         model = (self.study / "north.ttl").read_text(encoding="utf-8") + blocks("15", "turtle")[0]
