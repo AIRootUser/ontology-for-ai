@@ -337,6 +337,35 @@ class Practice(unittest.TestCase):
         self.assertIn("INCONSISTENT", self.run_case(*probe, "drill", "a", "Tool", success=False))
 
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
+    def test_complement_scope(self):
+        source = (self.study / "library.ttl").read_text(encoding="utf-8")
+        _, original, shortcut = blocks("08", "turtle")
+        self.assertEqual(source.count(original), 1)
+        _, commands = blocks("08", "sh")
+        self.assertEqual(len(commands.splitlines()), 5)
+        probe = ("java", "-cp", JAR, HERE / "Probe.java", self.study / "scope.ttl")
+
+        def check(model, answers):
+            self.save("scope.ttl", model)
+            for command, expected in zip(commands.splitlines(), answers, strict=True):
+                prefix = "java -cp study/robot.jar examples/Probe.java study/scope.ttl "
+                self.assertTrue(command.startswith(prefix))
+                question = command.removeprefix(prefix)
+                with self.subTest(question=question, expected=expected):
+                    self.assertIn(expected + " /", self.run_case(*probe, *question.split()))
+
+        check(source, ["YES", "NO", "UNKNOWN", "NO", "NO"])
+        check(source.replace(original, shortcut), ["YES", "NO", "UNKNOWN", "NO", "YES"])
+        lone_operand = original.replace("            lib:Tool\n", "")
+        for model, diagnostic in [
+            (source.replace(original, lone_operand), "Not enough operands"),
+            (source + "\n" + shortcut, "INCONSISTENT"),
+        ]:
+            self.save("scope.ttl", model)
+            output = self.run_case(*probe, "eastSite", "a", "NonPowerTool", success=False)
+            self.assertIn(diagnostic, output)
+
+    @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_north(self):
         shutil.copyfile(JAR, self.study / "robot.jar")
         model = (self.study / "north.ttl").read_text(encoding="utf-8") + blocks("15", "turtle")[0]
