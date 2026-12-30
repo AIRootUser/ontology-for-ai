@@ -1,13 +1,18 @@
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.Set;
 
 import org.semanticweb.HermiT.ReasonerFactory;
 import org.semanticweb.owlapi.apibinding.OWLManager;
 import org.semanticweb.owlapi.model.IRI;
+import org.semanticweb.owlapi.model.OWLAxiom;
+import org.semanticweb.owlapi.model.OWLClassAssertionAxiom;
 import org.semanticweb.owlapi.model.OWLClassExpression;
 import org.semanticweb.owlapi.model.OWLDataFactory;
 import org.semanticweb.owlapi.model.OWLNamedIndividual;
 import org.semanticweb.owlapi.model.OWLObjectProperty;
+import org.semanticweb.owlapi.model.OWLOntology;
+import org.semanticweb.owlapi.model.OWLOntologyCreationException;
 import org.semanticweb.owlapi.profiles.OWL2DLProfile;
 import org.semanticweb.owlapi.reasoner.OWLReasoner;
 
@@ -23,6 +28,41 @@ class CheckLibrary {
             throw new AssertionError(description);
         }
         System.out.println("PASS " + description);
+    }
+
+    private static void checkPath(OWLOntology source, OWLClassAssertionAxiom question,
+                                  String scenario, String expected, OWLAxiom... omit)
+            throws OWLOntologyCreationException {
+        var manager = source.getOWLOntologyManager();
+        var axioms = new HashSet<>(source.getAxioms());
+        // PowerTool's annotated subclass axiom must disappear with its annotation.
+        for (var axiom : omit) {
+            axioms.removeIf(axiom::equalsIgnoreAnnotations);
+        }
+        var copy = manager.createOntology(axioms);
+        var reasoner = new ReasonerFactory().createReasoner(copy);
+        try {
+            var negative = manager.getOWLDataFactory().getOWLClassAssertionAxiom(
+                    question.getClassExpression().getComplementNNF(), question.getIndividual());
+            String actual;
+            if (!reasoner.isConsistent()) {
+                actual = "INCONSISTENT";
+            } else if (reasoner.isEntailed(question)) {
+                actual = "YES";
+            } else if (reasoner.isEntailed(negative)) {
+                actual = "NO";
+            } else {
+                actual = "UNKNOWN";
+            }
+            String label = "drill a Tool | " + scenario;
+            if (!expected.equals(actual)) {
+                throw new AssertionError(label + " | expected " + expected + ", got " + actual);
+            }
+            System.out.println("PASS " + label + " | " + actual);
+        } finally {
+            reasoner.dispose();
+            manager.removeOntology(copy);
+        }
     }
 
     public static void main(String[] args) throws Exception {
@@ -50,11 +90,24 @@ class CheckLibrary {
         OWLClassExpression stored = data.getOWLClass(iri("StoredTool"));
         OWLClassExpression shortLoan = data.getOWLClass(iri("ShortLoan"));
         OWLClassExpression branchSite = data.getOWLClass(iri("BranchSite"));
+        var membership = data.getOWLClassAssertionAxiom(tool, drill);
+        var normalSite = data.getOWLObjectProperty(iri("normallyKeptAt"));
 
         OWLReasoner reasoner = new ReasonerFactory().createReasoner(ontology);
         try {
             check("Base ontology is consistent", reasoner.isConsistent());
-            check("Subclass membership", reasoner.isEntailed(data.getOWLClassAssertionAxiom(tool, drill)));
+            check("drill a Tool | full graph | YES", reasoner.isEntailed(membership));
+
+            // Disable alternatives independently. Never add an axiom missing from the input.
+            var subclass = data.getOWLSubClassOfAxiom(data.getOWLClass(iri("PowerTool")), tool);
+            var site = data.getOWLObjectPropertyAssertionAxiom(normalSite, drill, east);
+            var loan = data.getOWLObjectPropertyAssertionAxiom(forTool, loan17, drill);
+            checkPath(ontology, membership, "without subclass", "YES", subclass);
+            checkPath(ontology, membership, "none of the three", "UNKNOWN", subclass, site, loan);
+            checkPath(ontology, membership, "subclass only", "YES", site, loan);
+            checkPath(ontology, membership, "domain only", "YES", subclass, loan);
+            checkPath(ontology, membership, "range only", "YES", subclass, site);
+
             check("Classified by a definition",
                     reasoner.isEntailed(data.getOWLClassAssertionAxiom(stored, drill)));
             check("Missing site leaves stored status unknown",
@@ -109,8 +162,7 @@ class CheckLibrary {
             onlyReasoner.dispose();
         }
 
-        var collision = data.getOWLObjectPropertyAssertionAxiom(
-                data.getOWLObjectProperty(iri("normallyKeptAt")), drill, west);
+        var collision = data.getOWLObjectPropertyAssertionAxiom(normalSite, drill, west);
         var conflict = manager.createOntology(ontology.getAxioms());
         manager.addAxiom(conflict, collision);
         OWLReasoner conflictReasoner = new ReasonerFactory().createReasoner(conflict);
