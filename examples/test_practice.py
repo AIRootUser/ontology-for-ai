@@ -84,7 +84,7 @@ class Practice(unittest.TestCase):
         self.assertIn("行数 = 0", self.practice(*args))
 
     def test_course_registration(self):
-        _, facts, shape = blocks("15", "turtle")
+        _, facts, shape, registration = blocks("15", "turtle")
         query = blocks("15", "sparql")[-1]
         shapes = self.save("staffing.ttl", shape)
         request = self.save("teacher.rq", query)
@@ -111,6 +111,18 @@ class Practice(unittest.TestCase):
         self.assertIn("行数 = 2", result)
         for teacher in ("Lin", "Kim"):
             self.assertIn(f"{ns}Mia | {ns}SP1 | {ns}{teacher}", result)
+
+        # The teacher check alone never visits an untyped section referenced by R7.
+        missing = self.save("campus.ttl", facts.replace(":offering :SP1", ":offering :SP3"))
+        self.assertIn("行数 = 0", self.practice("query", missing, request))
+        validate = (sys.executable, "-m", "pyshacl", "-s", shapes, missing)
+        self.assertIn("Conforms: True", self.run_case(*validate))
+        self.save("staffing.ttl", shape + "\n" + registration)
+        report = self.run_case(*validate, success=False)
+        for detail in ("ClassConstraintComponent", ":R7", ":offering", ":SP3"):
+            self.assertIn(detail, report)
+        self.save("campus.ttl", facts)
+        self.assertIn("Conforms: True", self.run_case(*validate))
 
     @unittest.skipUnless(JAR.is_file(), "Set ROBOT_JAR to run HermiT")
     def test_probe(self):
