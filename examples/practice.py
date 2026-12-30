@@ -1,5 +1,6 @@
 """Run the book exercises on your own files. 在自己的副本上做练习。"""
 import argparse
+from io import BytesIO
 from pathlib import Path
 import shutil
 import subprocess
@@ -7,7 +8,7 @@ import tempfile
 
 from owlrl import DeductiveClosure, OWLRL_Semantics
 from pyshacl import validate
-from rdflib import Graph, Literal, Namespace, RDF, RDFS
+from rdflib import Graph, Literal, Namespace, RDF, RDFS, URIRef
 from pyparsing import ParseBaseException
 from rdflib.namespace import OWL, SH
 from rdflib.plugins.parsers.notation3 import BadSyntax
@@ -40,10 +41,30 @@ def init():
 
 
 def load(path):
+    # RDFLib 7.2.1 can raise AssertionError or IndexError on an unfinished
+    # final line. Give its parser a line ending without changing the file.
+    data = path.read_bytes()
+    if not data.endswith(b"\n"):
+        data += b"\n"
     try:
-        return Graph().parse(path, format="turtle")
+        return Graph().parse(source=BytesIO(data), publicID=path.absolute().as_uri(), format="turtle")
     except BadSyntax as error:
-        raise ValueError(f"{path} — Turtle: {error}") from error
+        # RDFLib 7.2.1 formats a character offset against UTF-8 bytes in str(error).
+        # Use the original text instead. A missing period can surface on the next line.
+        _, _, source, offset, reason = error.args
+        if reason == "newline found in string literal":
+            reason += " — Check the closing quote / 请检查右引号"
+        elif reason == "EOF found after object":
+            reason += " — Check the final period / 请检查末尾的英文句点"
+        before = source[:offset] if offset >= 0 else source.rstrip()
+        line = before.count("\n") + 1
+        column = len(before.rsplit("\n", 1)[-1]) + 1
+        lines = source.split("\n")
+        context = "\n".join(f"{n} | {lines[n - 1].rstrip()}" for n in range(max(1, line - 1), line + 1))
+        raise ValueError(
+            f"{path} — Turtle stopped near line {line}, column {column} / "
+            f"解析停在第 {line} 行第 {column} 列附近\n{reason}\n{context}"
+        ) from error
 
 
 def show(row):
@@ -72,6 +93,11 @@ def first(data):
         (t.drill, t.keptAt, t.eastSite), (t.drill, t.assetCode, Literal("T-101")),
         (t.ladder, RDF.type, t.Tool), (t.ladder, t.keptAt, t.eastSite),
     }
+    # RDFLib may accept an IRI containing spaces, then fail in term.n3() below.
+    for triple in g:
+        for term in triple:
+            if isinstance(term, URIRef) and " " in term:
+                raise ValueError(f"{data} — Space inside IRI / 地址内有空格: <{term}>")
     actual = {triple for triple in g if triple[1] != RDFS.label}
     for label, diff in [("Missing / 缺少", expected - actual), ("Extra / 多出", actual - expected)]:
         for triple in sorted(diff, key=str):

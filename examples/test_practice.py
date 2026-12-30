@@ -64,13 +64,75 @@ class Practice(unittest.TestCase):
                 check(source.replace(old, new), expected)
 
     def test_first_graph(self):
-        text = blocks("06", "turtle")[0] + "\nlib:ladder a lib:Tool ; lib:keptAt lib:eastSite ."
-        path = self.save("first.ttl", text)
-        self.assertIn("drill a Tool = True ladder a PowerTool = False", self.practice("rdf", path))
-        self.save("first.ttl", text.replace("lib:eastSite", '"eastSite"'))
+        drill = blocks("06", "turtle")[0]
+        path = self.save("first.ttl", drill)
+        self.assertEqual(self.practice("rdf", path, success=False).count("Missing"), 2)
+        ladder = "lib:ladder a lib:Tool ; lib:keptAt lib:eastSite ."
+        text = drill + "\n" + ladder
+        self.save("first.ttl", text)
+        expected = blocks("06", "text")[0]
+        self.assertEqual(self.practice("rdf", path).strip(), expected)
+        self.assertEqual(path.read_text(encoding="utf-8"), text + "\n")
+
+        self.save("first.ttl", drill + "\n" + ladder.replace("lib:eastSite", '"eastSite"'))
         error = self.practice("rdf", path, success=False)
-        self.assertIn("Missing", error)
-        self.assertIn("Extra", error)
+        self.assertEqual(error.count("Missing"), 1)
+        self.assertEqual(error.count("Extra"), 1)
+        self.assertIn('#keptAt> "eastSite"', error)
+        self.assertIn("#keptAt> <https://example.org/tool-library#eastSite>", error)
+        full_iri = "<https://example.org/tool-library#eastSite>"
+        self.save("first.ttl", drill + "\n" + ladder.replace("lib:eastSite", full_iri))
+        self.assertEqual(self.practice("rdf", path).strip(), expected)
+
+    def test_first_graph_syntax(self):
+        text = blocks("06", "turtle")[0] + "\nlib:ladder a lib:Tool ; lib:keptAt lib:eastSite ."
+        for source, location, fragment in [
+            (text.replace("PowerTool .", "PowerTool"), "line 5, column 1",
+             "4 | lib:drill a lib:PowerTool\n5 | lib:PowerTool"),
+            (text.replace('"T-101" .', '"东区" 。'), "第 7 行第 30 列", '7 | lib:drill lib:assetCode "东区" 。'),
+            (text.removesuffix(" ."), "line 8", "8 | lib:ladder a lib:Tool"),
+        ]:
+            with self.subTest(fragment=fragment):
+                path = self.save("first.ttl", source)
+                error = self.practice("rdf", path, success=False)
+                self.assertIn("Turtle", error)
+                self.assertIn(location, error)
+                self.assertIn(fragment, error)
+                self.assertNotIn("Missing", error)
+                self.assertNotIn("Traceback", error)
+
+    def test_first_graph_last_line(self):
+        drill = blocks("06", "turtle")[0]
+        expected, broken_line = blocks("06", "text")
+        start = "lib:ladder a lib:Tool ; lib:keptAt "
+        path = self.study / "first.ttl"
+        for line, hint in [
+            (broken_line, "closing quote"),
+            (start + "lib:eastSite", "final period"),
+            (start + "<https://example.org/tool-library#east Site> .", "Space inside IRI"),
+        ]:
+            for ending in ("", "\n", "\r\n"):
+                with self.subTest(line=line, ending=ending):
+                    source = (drill + "\n" + line + ending).encode()
+                    path.write_bytes(source)
+                    error = self.practice("rdf", path, success=False)
+                    self.assertIn("STOP", error)
+                    self.assertIn(hint, error)
+                    self.assertNotIn("Traceback", error)
+                    self.assertNotIn("Missing", error)
+                    if hint != "Space inside IRI":
+                        self.assertIn("8 | lib:ladder", error)
+                    self.assertEqual(path.read_bytes(), source)
+
+        path.write_bytes((drill + "\n" + start + "lib:eastSite .").encode())
+        self.assertEqual(self.practice("rdf", path).strip(), expected)
+        self.assertFalse(path.read_bytes().endswith(b"\n"))
+
+    def test_relative_iri_uses_input_file(self):
+        data = self.study / "site.ttl"
+        data.write_bytes(b"\xef\xbb\xbf<#ladder> <#keptAt> <#eastSite> .")
+        query = self.save("site.rq", "SELECT ?site WHERE { ?tool ?p ?site }")
+        self.assertIn(data.as_uri() + "#eastSite", self.practice("query", data, query))
 
     def test_sticker_lookup(self):
         data = self.study / "west" / "data.ttl"
