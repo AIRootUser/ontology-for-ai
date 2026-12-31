@@ -113,7 +113,7 @@ Start with the orders. Chapters 2–15 use a smaller community tool library to p
 | Chapter | What you will learn to do |
 | --- | --- |
 | [12. Read the lab output](docs/en/book/12-capstone.md) | Establish the baseline before editing |
-| [13.1. Query with SPARQL and validate with SHACL](docs/en/book/13-query-validation.md) | Compare results before and after inference and diagnose missing or mistyped asset codes |
+| [13.1. Query with SPARQL and validate with SHACL](docs/en/book/13-query-validation.md) | Compare results before and after inference and check asset codes. [Three rows and three registered tools. Why reject the report?](docs/en/book/13-query-validation.md#count-tools) |
 | [13.2. Why did two loans turn into four?](docs/en/book/13b-weekly.md) | Count events and recover the latest borrowers, including ties |
 | [13.3. How did a broken record pass validation?](docs/en/book/13c-contract.md) | Find missing targets and trace reports to a focus node, path and constraint |
 | [14.1. Inspect reasoning in Protégé or the CLI](docs/en/book/14-protege.md) | Choose one route and identify a conflicting set of premises |

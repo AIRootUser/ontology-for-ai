@@ -147,9 +147,41 @@ class Practice(unittest.TestCase):
                 self.assertIn("lib:ladder T-102", rows)
                 self.assertIn("SHACL base data conforms: True", result)
 
+    def test_codes_per_tool(self):
+        west = self.study / "west"
+        original = (west / "data.ttl").read_text(encoding="utf-8")
+        extra, storage = blocks("13", "turtle")[0].splitlines()
+        corrected = extra.replace("lib:drill", "lib:polisher")
+        request = self.save("code-counts.rq", blocks("13", "sparql")[2])
+        reverse = "lib:eastSite lib:stores lib:polisher ."
+        for label, additions, expected, owner in [
+            ("extra code", [extra], [2, 1], "drill"),
+            ("missing and extra", [extra, storage], [2, 1, 0], "drill"),
+            ("corrected", [corrected, storage], [1, 1, 1], "polisher"),
+            ("reverse only", [extra, reverse], [2, 1, 0], "drill"),
+            ("both directions", [corrected, storage, reverse], [1, 1, 1], "polisher"),
+        ]:
+            with self.subTest(label=label):
+                data = self.save("west/data.ttl", original + "\n".join(additions))
+                result = self.practice("query", data, request)
+                names = ("drill", "ladder", "polisher")
+                self.assertEqual(result.splitlines()[1:-1], [
+                    f"https://example.org/tool-library#{name} | {count}"
+                    for name, count in zip(names, expected)
+                ])
+                output = self.run_case(sys.executable, west / "run.py")
+                rows, report = output.split("SHACL base data conforms: ")
+                base = report.split("SHACL base +")[0]
+                self.assertIn("after inference: 3 rows", rows)
+                self.assertIn(f"lib:{owner} T-104", rows)
+                self.assertTrue(base.startswith(str(all(n == 1 for n in expected))))
+                self.assertEqual("lib:drill violates sh:MaxCountConstraintComponent" in base, 2 in expected)
+                self.assertEqual("lib:polisher missing required value" in base, 0 in expected)
+
     def test_west_and_optional(self):
         data = self.study / "west/data.ttl"
-        self.save("west/data.ttl", data.read_text(encoding="utf-8") + "\n".join(blocks("13", "turtle")))
+        _, wrench, loans = blocks("13", "turtle")
+        self.save("west/data.ttl", data.read_text(encoding="utf-8") + wrench + "\n" + loans)
         request = self.save("back.rq", blocks("13", "sparql")[-1])
         self.practice("init")
         result = self.practice("query", data, request)

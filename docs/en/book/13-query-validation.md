@@ -75,6 +75,93 @@ Both rows are already visible with `?tool lib:keptAt lib:eastSite ; lib:assetCod
 
 </details>
 
+<a name="count-tools"></a>
+
+## Three rows and three registered tools. Why reject the report?
+
+**Try this on paper.** The East Site storage list names a drill, a ladder and a polisher. An agent sees these rows and proposes to sign off on the claim that each tool has exactly one code. Would you approve? Cover the right column and cross each tool off the storage list as you find it.
+
+| Tool | Asset code |
+| --- | --- |
+| Drill | T-101 |
+| Ladder | T-102 |
+| Drill | T-104 |
+
+<details>
+<summary>Find two things to investigate</summary>
+
+The drill appears twice. The polisher never appears. Each row represents a tool and code pair. The extra row for the drill exactly offsets the missing row for the polisher. Even three distinct codes give you no authority to reassign T-104. It could be an old sticker on the drill while the polisher still awaits its first sticker.
+
+</details>
+
+### Make three changes, one at a time. Get three rows every time.
+
+If you came straight from the homepage, follow [Chapter 12](12-capstone.md) to initialize `study/west`. Run `python study/west/run.py --check` from the repository root. Look for `All lab checks passed.` If it fails, back up your work and follow Chapter 12 to restore the original files. Edit only the copy below.
+
+Save this query as `study/code-counts.rq`. It reads storage records in either direction directly from the file. Start with the registered tools, then count their codes.
+
+~~~sparql
+PREFIX lib: <https://example.org/tool-library#>
+SELECT ?tool (COUNT(DISTINCT ?code) AS ?codes) WHERE {
+  { ?tool lib:keptAt lib:eastSite }
+  UNION
+  { lib:eastSite lib:stores ?tool }
+  OPTIONAL { ?tool lib:assetCode ?code }
+}
+GROUP BY ?tool
+ORDER BY ?tool
+~~~
+
+- `OPTIONAL` keeps the polisher in the result even without a code. A required match would drop the whole record.
+- `GROUP BY ?tool` gathers matches for the same tool IRI into one group, producing one row per group.
+- `COUNT(DISTINCT ?code)` counts different code values in each group. A missing value contributes zero. With `COUNT(*)`, even a row missing its code counts as one. An empty string is a value, as [Chapter 4](04-place-in-stack.md#blank-codes) shows.
+
+Use the two lines below **one at a time**. Open `study/west/data.ttl` and append only the first line for now.
+
+~~~turtle
+lib:drill lib:assetCode "T-104" .
+lib:polisher lib:keptAt lib:eastSite .
+~~~
+
+Run both commands after each step. In the first output, read the rows after inference and the section starting with `SHACL base data conforms`. Set aside the separate report that adds the sander. The second command counts codes per registered tool.
+
+~~~sh
+python study/west/run.py
+python examples/practice.py query study/west/data.ttl study/code-counts.rq
+~~~
+
+1. **Add a code.** With just the first line added, how many report rows do you see? How many different tool IRIs appear in them?
+2. **Register a tool.** Keep the first line and append the second. Which report row changed? What changed in the counts?
+3. **Verify ownership.** Suppose the signed receipt now confirms T-104 belongs to the polisher. In the first line you added, replace `lib:drill` with `lib:polisher`. Keep the second line and the original T-101 assignment. Run both commands again.
+
+<details>
+<summary>Compare the results and explain why only the last step passes</summary>
+
+| Step | Report rows | Distinct tool IRIs in the report | Codes per registered tool | Base validation |
+| --- | ---: | ---: | --- | --- |
+| 1 | 3 | 2 | drill 2, ladder 1 | Fails |
+| 2 | 3 | 2 | drill 2, ladder 1, polisher 0 | Fails |
+| 3 | 3 | 3 | drill 1, ladder 1, polisher 1 | Passes |
+
+Step 2 reproduces the opening report. In the second command’s output, read the tool IRI on the left and its code count on the right. Find the lines ending in `#drill | 2` and `#polisher | 0`. In the first command’s base validation report, look for `lib:drill violates sh:MaxCountConstraintComponent` and `lib:polisher missing required value`. One exceeds the maximum and the other falls below the minimum. Either can appear first. At step 3 the tool on the T-104 row changes while the row count stays the same.
+
+At step 2 even `SELECT DISTINCT ?tool ?code` returns three rows because the two drill rows have different codes. With `SELECT DISTINCT ?tool` you get two names. The required code match already excluded the polisher. To find omissions, start from the storage list. At step 3 the graph has three tool IRIs with one string code each. A physical count still needs a stocktake or verified identity records.
+
+</details>
+
+**Reset the copy.** Remove the two lines you added. Check that `python study/west/run.py --check` passes before starting the West Site exercise.
+
+**Try shipping instead.** An order ships in two parcels. Each needs exactly one current tracking number. Both report rows name parcel A. Parcel B only appears on the packing list. Can the agent mark tracking complete? Which list and grouping key would you use?
+
+<details>
+<summary>Check your acceptance plan</summary>
+
+Start with A and B on the packing list. Group by parcel ID and keep parcels without tracking numbers. Check whether A repeats one number or has two different current numbers. B alone is reason to hold sign-off. Check the carrier's parcel assignments before moving any number between parcels.
+
+</details>
+
+See the W3C definitions of [DISTINCT](https://www.w3.org/TR/sparql11-query/#modDistinct), [COUNT](https://www.w3.org/TR/sparql11-query/#defn_aggCount) and [SHACL maximum count](https://www.w3.org/TR/shacl/#MaxCountConstraintComponent).
+
 ## Warm-up · Why did the West Site wrench disappear from the results?
 
 West Site receives a wrench. Your revised model should answer two questions. Which tools does West Site store? Which tools have records that pass the asset code requirements?
