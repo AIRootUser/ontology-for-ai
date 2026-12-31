@@ -156,6 +156,39 @@ class Practice(unittest.TestCase):
         self.assertIn("Thu | —", result)
         self.assertIn("行数 = 2", result)
 
+    def test_storage_targets(self):
+        west = self.study / "west"
+        data = (west / "data.ttl").read_text(encoding="utf-8")
+        shape = (west / "shapes.ttl").read_text(encoding="utf-8")
+        forward, reverse, code = blocks("12", "turtle")
+        audit = self.save("east-audit.rq", blocks("12", "sparql")[0])
+        typed = "lib:polisher a lib:PowerTool ."
+        for case, facts, omitted, violation, audit_code in [
+            ("forward", [forward], None, True, "—"),
+            ("reverse", [reverse], None, True, "—"),
+            ("class only", [typed], None, True, None),
+            ("overlap", [typed, forward, reverse], None, True, "—"),
+            ("missed subject", [forward], "sh:targetSubjectsOf", False, "—"),
+            ("missed object", [reverse], "sh:targetObjectsOf", False, "—"),
+            ("repaired", [reverse, code], None, False, "T-104"),
+        ]:
+            with self.subTest(case=case):
+                source = self.save("west/data.ttl", data + "\n".join(facts))
+                targets = [line for line in shape.splitlines() if not omitted or omitted not in line]
+                self.save("west/shapes.ttl", "\n".join(targets))
+                output = self.run_case(sys.executable, west / "run.py")
+                rows, report = output.split("SHACL base data conforms: ")
+                base, negative = report.split("SHACL base +")
+                self.assertIn("after inference: 3 rows" if code in facts else "after inference: 2 rows", rows)
+                self.assertEqual("lib:polisher T-104" in rows, code in facts)
+                self.assertTrue(base.startswith(str(not violation)))
+                self.assertEqual(base.count("lib:polisher missing required value at lib:assetCode"), int(violation))
+                self.assertNotIn("lib:eastSite", base)
+                self.assertIn("lib:sander missing required value", negative)
+                records = self.practice("query", source, audit).splitlines()[1:-1]
+                found = [row.split(" | ")[1] for row in records if "#polisher | " in row]
+                self.assertEqual(found, [] if audit_code is None else [audit_code])
+
     def test_blank_codes(self):
         rule, = blocks("04", "turtle")
         west = self.study / "west"
@@ -650,6 +683,8 @@ class Practice(unittest.TestCase):
         shape = (self.study / "north-shapes.ttl").read_text(encoding="utf-8")
         shape = shape.replace("/tool-library#", "/ontology-course/library#")
         shape = shape.replace("targetClass lib:Tool", "targetNode lib:saw")
+        shape = "\n".join(line for line in shape.splitlines()
+                          if "sh:targetSubjectsOf" not in line and "sh:targetObjectsOf" not in line)
         self.save("north-shapes.ttl", shape)
         self.assertIn("PASS North", self.practice("north"))
         self.assertEqual(path.read_text(encoding="utf-8"), model + "\n")
