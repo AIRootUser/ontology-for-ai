@@ -113,7 +113,7 @@ REVIEW 可用 6 缺口 2 建议 0 仍待安排 8
 | 章节 | 读完能做到 |
 | --- | --- |
 | [12. 读懂实验输出](docs/zh-CN/book/12-capstone.md) | 先在原始数据上跑通推理、查询与校验 |
-| [13.1　用 SPARQL 查询，用 SHACL 校验](docs/zh-CN/book/13-query-validation.md) | 对照推理前后的结果，找出缺少编号或编号类型有误的记录 |
+| [13.1　用 SPARQL 查询，用 SHACL 校验](docs/zh-CN/book/13-query-validation.md) | 对照推理前后的结果，查出编号错误。[报表 3 行，登记 3 条，为什么还要退回？](docs/zh-CN/book/13-query-validation.md#count-tools) |
 | [13.2　为什么两笔借用算出了四次？](docs/zh-CN/book/13b-weekly.md) | 按事件计数，保留最后一笔借用和并列结果 |
 | [13.3　坏数据为什么通过了校验？](docs/zh-CN/book/13c-contract.md) | 查出漏检对象，读懂报告里的节点、路径和约束 |
 | [14.1　用 Protégé 或命令行检查推理](docs/zh-CN/book/14-protege.md) | 选择一条操作路线，定位一组冲突的前提 |
