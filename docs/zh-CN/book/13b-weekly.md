@@ -51,7 +51,7 @@ HAVING (COUNT(DISTINCT ?event) >= 2)
 
 1. `FILTER` 逐条挑出周内事件。L0 早了一秒，L4 恰好落在下一周，均不进入分组。相邻两周共用一个边界，边界上的记录只计一次。
 2. `GROUP BY` 为每件实物建组。`HAVING` 检查整组是否达标。对 T101，内层现在只剩实物、2 和周四 14:00。
-3. `MAX` 保留最大时刻，没有保留所属行。`SAMPLE(?who)` 可以任取一位借用人，并不保证选到小林。外层重新用 **同一实物和同一时刻** 匹配借用单，再从该单取人。少用一个连接条件，都有机会把别人带进来。
+3. `MAX` 保留最大时刻，没有保留所属行。`SAMPLE(?who)` 可以任取一位借用人，并不保证选到小林。外层按相同的 `?tool` 找单，用 `?checkout` 读出各单的借出时间，再比较 `?checkout = ?latest`。两个条件一起用，才能从对应单据中找到借用人。
 
 第一次运行的核心结果如下，程序会把 UTC 的 `Z` 显示为 `+00:00`。
 
@@ -96,6 +96,39 @@ T103 只有一次，不达标。T101 有三次，其中两笔并列最新，所�
 
 </details>
 
+<a name="same-instant"></a>
+
+## 两种时区写法，同一个借出时刻
+
+**先预测。** L2 写的是 UTC 14:00，L6 写的是带 +08:00 偏移的 22:00。把 L6 减去八小时，算出它的 UTC 时刻。最新名单会少一张单吗？周内次数会变吗？
+
+1. 打开 `study/weekly.rq`，找到 `FILTER (?checkout = ?latest)`。如果没有这一行，先备份副本，再从[新版周报查询](../../../examples/loans/weekly.rq)拷贝。初始化命令会保留已有文件。
+2. 如果已经删掉上一题的 L5 和 L6，先把两行加回来。只把 L6 的时间换成 `"2026-06-04T22:00:00+08:00"^^xsd:dateTime`，重跑周报。核对单号和次数。结果中的 `?latest` 可能采用其中任意一种时区写法。
+3. 将查询另存为 `study/weekly-term.rq`。在这份副本里，把最后匹配 `?loan` 的那一行和它下面的 `FILTER` 一起换成下面的旧写法。
+
+~~~sparql
+  ?loan a :Loan ; :tool ?tool ; :out ?latest ; :borrower ?who .
+~~~
+
+~~~sh
+python examples/practice.py query study/loans.ttl study/weekly.rq
+python examples/practice.py query study/loans.ttl study/weekly-term.rq
+~~~
+
+<details>
+<summary>对照两份最新名单</summary>
+
+| 查询写法 | T101 并列最新的单号 | 每行周内次数 |
+| --- | --- | ---: |
+| 用 `=` 比较日期时间值 | L2、L6 | 3 |
+| 在三元组模式中直接复用时间项 | L2 或 L6，只剩一张 | 3 |
+
+内层仍数出三笔借用。`MAX` 会为最新时刻选出一个字面量。外层直接复用它时，只会匹配相同的 RDF 项。UTC 和 +08:00 的两个字面量指向同一时刻，但它们是不同的 RDF 项。用 `?checkout` 单独读取借出时间，再用 `=` 比较两个 `xsd:dateTime` 的值，便能找到两张单。内外层仍共享 `?tool`，这样同刻借出的 T103 不会混进 T101 的结果。
+
+</details>
+
+对照完后删除 L5 和 L6。实际接数据时，如果时间字段没有偏移量，需要知道来源的时区才能确定它指的是哪一刻。这个实验的借用记录都明确提供了时区。
+
 <a name="tickets"></a>
 
 ## 合上借用周报，独立验收维修单
@@ -119,7 +152,8 @@ SELECT ?item ?count ?ticket WHERE {
     GROUP BY ?item
     HAVING (COUNT(DISTINCT ?id) >= 2)
   }
-  ?ticket :concerns ?item ; :opened ?latest .
+  ?ticket :concerns ?item ; :opened ?opened .
+  FILTER (?opened = ?latest)
 }
 ORDER BY ?item ?ticket
 ~~~
@@ -128,13 +162,13 @@ ORDER BY ?item ?ticket
 python examples/practice.py query study/tickets.ttl study/tickets.rq
 ~~~
 
-先得到 S1、2、W2。把 W1 那行原样再贴一遍重跑，结果不变。再只把 W2 的 `:S1` 改为 `:S2`，应变为 S2、2、W2。若出现 M8 或 3，检查分组键。若改派后仍指向 S1，把内层的分组对象和外层的匹配对象并排核对。恢复原文件。
+先得到 S1、2、W2。把 W1 那行原样再贴一遍重跑，结果不变。再只把 W2 的 `:S1` 改为 `:S2`，应变为 S2、2、W2。若出现 M8 或 3，检查分组键。若改派后仍指向 S1，把内层的分组对象和外层的匹配对象并排核对。恢复原文件。再追加一张 W4，沿用 W2 的实物和开单时刻，但换一种时区写法。预期 S1 有三张单，W2 和 W4 并列。做完删除 W4。
 
 </details>
 
 若源系统用两个 IRI 重发同一张单，按 IRI 去重仍会多算。先建立跨系统事件标识规则。下一节检查一张单自身必须满足哪些约定。
 
-规范定位见 [聚合](https://www.w3.org/TR/sparql11-query/#aggregates)、[分组后筛选](https://www.w3.org/TR/sparql11-query/#having)和[子查询](https://www.w3.org/TR/sparql11-query/#subqueries)。
+规范定位见 [聚合](https://www.w3.org/TR/sparql11-query/#aggregates)、[分组后筛选](https://www.w3.org/TR/sparql11-query/#having)和[子查询](https://www.w3.org/TR/sparql11-query/#subqueries)、[基本图模式](https://www.w3.org/TR/sparql11-query/#BasicGraphPatterns)和[运算符](https://www.w3.org/TR/sparql11-query/#OperatorMapping)。
 
 ---
 
