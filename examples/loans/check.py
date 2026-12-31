@@ -86,6 +86,20 @@ def check_week(query):
     expect("a second qualifying tool with one repeat borrower", report(graph, query),
            [latest(4), latest(4, L.L7, L.Jo), (L.T103, Literal(2), LATEST, L.L6, L.Jo)])
 
+    def by_instant(rows):
+        return [(tool, n, time.toPython(), loan, who) for tool, n, time, loan, who in rows]
+
+    # Equal instants can use different RDF literals. Compare the value in the output.
+    graph.set((L.L7, L.out, Literal("2026-06-04T22:00:00+08:00", datatype=XSD.dateTime)))
+    tied = [latest(4), latest(4, L.L7, L.Jo), (L.T103, Literal(2), LATEST, L.L6, L.Jo)]
+    expect("both latest loans across offsets, with the second tool", by_instant(report(graph, query)),
+           by_instant(tied))
+
+    # The local clock reads later than L7, but this instant is an hour earlier.
+    add_event(graph, L.L9, L.T101, Literal("2026-06-04T23:00:00+10:00", datatype=XSD.dateTime), L.Jo)
+    expect("order by instant across offsets", by_instant(report(graph, query)),
+           by_instant([latest(5), latest(5, L.L7, L.Jo), (L.T103, Literal(2), LATEST, L.L6, L.Jo)]))
+
 
 def check_shapes(shapes):
     def verify(case, change, expected):

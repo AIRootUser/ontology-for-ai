@@ -51,7 +51,7 @@ HAVING (COUNT(DISTINCT ?event) >= 2)
 
 1. `FILTER` selects individual events. L0 misses the start by one second. L4 belongs to next week. Adjacent reporting periods share a boundary and count the boundary event once.
 2. `GROUP BY` makes a group per physical item. `HAVING` tests an entire group. For T101 the inner query now holds just the item, 2 and Thursday at 14:00.
-3. `MAX` keeps the largest value without the row that supplied it. `SAMPLE(?who)` could choose either borrower. The outer pattern rejoins on **both tool and time** and reads the borrower from the matching slip. Omitting either key risks including unrelated people.
+3. `MAX` keeps the largest value without the row that supplied it. `SAMPLE(?who)` could choose either borrower. The outer pattern finds slips for the same `?tool` and reads their times into `?checkout`. The filter compares `?checkout = ?latest`. Both conditions keep the borrower tied to the right slip.
 
 The program displays UTC as `+00:00`. Expect the equivalent of `T101 | 2 | 2026-06-04T14:00:00Z | L2 | Lin`. Later checks vary the data in memory and leave the files alone.
 
@@ -94,6 +94,39 @@ The automated tie case also inserts a loan at Monday midnight, bringing T101 to 
 
 </details>
 
+<a name="same-instant"></a>
+
+## Two clocks, one checkout time
+
+**Predict first.** L2 says 14:00 UTC. L6 says 22:00 with an offset of +08:00. Subtract eight hours from L6 to get its UTC time. Should either slip drop out of the latest results? Should the weekly count change?
+
+1. Open `study/weekly.rq` and look for `FILTER (?checkout = ?latest)`. If it is missing, back up your copy and replace it with the [current weekly query](../../../examples/loans/weekly.rq). The setup command preserves files you already created.
+2. Add the L5 and L6 statements from the previous exercise if you removed them. Change only L6's timestamp to `"2026-06-04T22:00:00+08:00"^^xsd:dateTime`. Rerun the weekly query. Compare the loan IDs and counts, since the displayed `?latest` can use either offset.
+3. Save a copy of the query as `study/weekly-term.rq`. Replace the final `?loan` pattern and its following `FILTER` in that copy with the old pattern below.
+
+~~~sparql
+  ?loan a :Loan ; :tool ?tool ; :out ?latest ; :borrower ?who .
+~~~
+
+~~~sh
+python examples/practice.py query study/loans.ttl study/weekly.rq
+python examples/practice.py query study/loans.ttl study/weekly-term.rq
+~~~
+
+<details>
+<summary>Compare the two latest lists</summary>
+
+| Query | Latest loan IDs for T101 | Weekly count in each row |
+| --- | --- | ---: |
+| Compare the two date-time values with `=` | L2, L6 | 3 |
+| Reuse the timestamp term in the pattern | One of L2 or L6 | 3 |
+
+The inner query still counts three events. `MAX` supplies one literal for the latest instant. Reusing it directly in the outer pattern asks for the same RDF term. The literals with UTC and +08:00 represent the same instant and are distinct RDF terms. Binding `?checkout` separately lets the filter compare both `xsd:dateTime` values. Keep the shared `?tool` variable so a simultaneous checkout for T103 stays out of T101's results.
+
+</details>
+
+Remove L5 and L6 after comparing. Use the source time zone when importing timestamps that have no offset. If the source time zone is unknown, ask for it before treating the timestamp as a known instant. The lab comparison assumes each checkout has an explicit time zone.
+
 <a name="tickets"></a>
 
 ## Close the loan report and test the repair handoff independently
@@ -117,7 +150,8 @@ SELECT ?item ?count ?ticket WHERE {
     GROUP BY ?item
     HAVING (COUNT(DISTINCT ?id) >= 2)
   }
-  ?ticket :concerns ?item ; :opened ?latest .
+  ?ticket :concerns ?item ; :opened ?opened .
+  FILTER (?opened = ?latest)
 }
 ORDER BY ?item ?ticket
 ~~~
@@ -126,13 +160,13 @@ ORDER BY ?item ?ticket
 python examples/practice.py query study/tickets.ttl study/tickets.rq
 ~~~
 
-Expect S1, 2, W2. Paste the identical W1 line again and rerun. The answer stays the same. Now change only W2's `:S1` to `:S2`. Expect S2, 2, W2. Seeing M8 or 3 suggests the wrong grouping key. If S1 still appears after reassignment, compare the inner grouping variable to the outer item match. Restore the original file.
+Expect S1, 2, W2. Paste the identical W1 line again and rerun. The answer stays the same. Now change only W2's `:S1` to `:S2`. Expect S2, 2, W2. Seeing M8 or 3 suggests the wrong grouping key. If S1 still appears after reassignment, compare the inner grouping variable to the outer item match. Restore the original file. Now append a W4 ticket for the same item and instant as W2, using a different time zone offset. Expect three tickets for S1, with W2 and W4 tied. Remove W4 afterward.
 
 </details>
 
 If two systems issue different IRIs for one slip, counting distinct IRIs still overcounts it. Agree on event identity across systems. Next we will check the assumptions about each slip.
 
-See the SPARQL sections on [aggregates](https://www.w3.org/TR/sparql11-query/#aggregates), [group filters](https://www.w3.org/TR/sparql11-query/#having) and [subqueries](https://www.w3.org/TR/sparql11-query/#subqueries).
+See the SPARQL sections on [aggregates](https://www.w3.org/TR/sparql11-query/#aggregates), [group filters](https://www.w3.org/TR/sparql11-query/#having) and [subqueries](https://www.w3.org/TR/sparql11-query/#subqueries), [basic graph patterns](https://www.w3.org/TR/sparql11-query/#BasicGraphPatterns) and [operators](https://www.w3.org/TR/sparql11-query/#OperatorMapping).
 
 ---
 
