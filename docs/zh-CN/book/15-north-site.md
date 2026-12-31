@@ -115,7 +115,7 @@ java -cp study/robot.jar examples/Probe.java study/north.ttl unlocatedTool a Sto
 
 先追加 `lib:saw lib:normallyKeptAt lib:eastSite .`，重新执行第三步里读取 `north.ttl` 的 `reason --reasoner hermit` 命令。旧的 `north-inferred.ttl` 不会随输入自动刷新。预期推理机报告本体不一致。对照第九章解释是哪三个前提同时造成冲突，然后撤掉刚才添加的三元组。
 
-再打开[快速实验形状](../../../examples/tool-library/shapes.ttl)的独立副本 `study/north-shapes.ttl`，把第一行改成 `@prefix lib: <https://example.org/ontology-course/library#> .`，把 `sh:targetClass lib:Tool` 改成 `sh:targetNode lib:saw`。这次只检查电锯。使用快速实验的 Python 环境运行下面的命令，确认得到 `Conforms: True`。
+再打开[快速实验形状](../../../examples/tool-library/shapes.ttl)的独立副本 `study/north-shapes.ttl`，把第一行改成 `@prefix lib: <https://example.org/ontology-course/library#> .`，把 `sh:targetClass lib:Tool ;` 改成 `sh:targetNode lib:saw ;`。删除 `sh:targetSubjectsOf` 和 `sh:targetObjectsOf` 两行，保留 `sh:property` 及其约束。这样只检查电锯。若保留[第 12 章的存放目标](12-capstone.md#storage-targets)，还会检查其他工具。使用快速实验的 Python 环境运行下面的命令，确认得到 `Conforms: True`。
 
 ~~~sh
 pyshacl -s study/north-shapes.ttl study/north.ttl
