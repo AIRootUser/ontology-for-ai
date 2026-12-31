@@ -12,6 +12,7 @@ WHERE {
     GROUP BY ?tool
     HAVING (COUNT(DISTINCT ?event) >= 2)
   }
-  ?loan a :Loan ; :tool ?tool ; :out ?latest ; :borrower ?who .
+  ?loan a :Loan ; :tool ?tool ; :out ?checkout ; :borrower ?who .
+  FILTER (?checkout = ?latest)
 }
 ORDER BY ?tool ?loan
