@@ -26,7 +26,7 @@ ORDER BY ?code
 
 推理前，图里记的是工具「存放在」东区服务点。查询匹配的是反向的 `stores`，并要求对象属于 `StoredTool`。RDFLib 的普通查询最初匹配不到。规则引擎补充这两类事实后，SPARQL 才返回 T-101 和 T-102。其他 SPARQL 环境可能采用不同的蕴涵设置。
 
-[shapes.ttl](../../../examples/tool-library/shapes.ttl) 以工具类为校验目标，要求每个成员恰好有一个字符串资产编号。校验使用一张未做 OWL 规则扩展的新图。由于加载了本体词汇，SHACL 可以沿着已声明的子类关系，把电动工具纳入校验范围。砂光机虽然只声明为电动工具，依然会触发违规。
+[shapes.ttl](../../../examples/tool-library/shapes.ttl) 要求每个目标节点恰好有一个字符串资产编号。校验读取未做 OWL 规则扩展的图，图里包含本体词汇。砂光机有两条路径进入校验范围。它声明为电动工具，沿子类关系属于工具。它也是 `keptAt` 的主语。即使删去其中一个条件，另一个仍能选中它。[第 12 章的抛光机实验](12-capstone.md#storage-targets)还演示了如何检查 `stores` 的宾语。
 
 ~~~text
 SPARQL before inference: 0 rows
