@@ -4,6 +4,8 @@
 
 lib:ToolShape a sh:NodeShape ;
     sh:targetClass lib:Tool ;
+    sh:targetSubjectsOf lib:keptAt ;
+    sh:targetObjectsOf lib:stores ;
     sh:property [
         sh:path lib:assetCode ;
         sh:minCount 1 ;

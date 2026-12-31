@@ -115,7 +115,7 @@ Finally, select `unlocatedTool`. Only `Tool` appears. The absence of `StoredTool
 
 Append `lib:saw lib:normallyKeptAt lib:eastSite .` and rerun the `reason --reasoner hermit` command on `north.ttl`. The old output file will not update on its own. Expect the reasoner to report an inconsistent ontology. Use Chapter 9 to identify the three pieces of evidence that cause the contradiction, then remove the triple you just added.
 
-Open `study/north-shapes.ttl`, the separate copy of [the quick lab shape](../../../examples/tool-library/shapes.ttl). Replace the first line with `@prefix lib: <https://example.org/ontology-course/library#> .` and change `sh:targetClass lib:Tool` to `sh:targetNode lib:saw` to validate just the saw. Run the following command in the quick lab's Python environment and check for `Conforms: True`.
+Open `study/north-shapes.ttl`, the separate copy of [the quick lab shape](../../../examples/tool-library/shapes.ttl). Replace the first line with `@prefix lib: <https://example.org/ontology-course/library#> .` and replace `sh:targetClass lib:Tool ;` with `sh:targetNode lib:saw ;`. Remove both the `sh:targetSubjectsOf` and `sh:targetObjectsOf` lines. Keep `sh:property` and its constraints. This selects just the saw. Leaving the [storage targets from Chapter 12](12-capstone.md#storage-targets) would also select other tools. Run the following command in the quick lab's Python environment and check for `Conforms: True`.
 
 ~~~sh
 pyshacl -s study/north-shapes.ttl study/north.ttl
