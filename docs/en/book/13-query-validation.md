@@ -26,7 +26,7 @@ Read the three conditions in `WHERE`. East Site stores an item, the item belongs
 
 Before inference, the graph says that tools are kept at East Site. The query looks for the inverse direction, `stores`, and also expects the `StoredTool` type. The plain RDFLib query initially finds no matches. After the rule engine adds those triples, SPARQL returns T-101 and T-102. Other SPARQL environments may use different entailment settings.
 
-[shapes.ttl](../../../examples/tool-library/shapes.ttl) targets Tool and requires exactly one string asset code. The validation step runs on a fresh graph with no OWL rule expansion. It includes the ontology vocabulary, so SHACL's class targeting follows the stated subclass path from Power Tool to Tool. This is why the negative case catches the sander even though it was explicitly typed only as Power Tool.
+[shapes.ttl](../../../examples/tool-library/shapes.ttl) requires exactly one string asset code per target node. Validation uses a fresh graph containing the ontology vocabulary without OWL rule expansion. The sander qualifies in two ways. Its declared Power Tool type is a subclass of Tool, and it is the subject of `keptAt`. Either route still works if you remove the other. The [polisher exercise in Chapter 12](12-capstone.md#storage-targets) also checks the object of `stores`.
 
 ~~~text
 SPARQL before inference: 0 rows
